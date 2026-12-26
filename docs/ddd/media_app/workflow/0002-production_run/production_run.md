@@ -18,23 +18,27 @@ sequenceDiagram
   participant P as 应用制片协调
   participant D as 制片领域
   participant I as 平台与专业 Agent
-  participant A as 范围与资产
+  participant A as 资产服务入口与共享知识库
   participant W as workflow
   U->>P: 制作简报与允许的动作
   P->>D: P1 BEGIN 记录项目、方案修订和分工 COMMIT
   P->>I: 在授权工作区发起角色协作
-  I-->>P: 分镜、摄影方案和需要的资产
-  P->>A: 限定实例、Scope 和分类查少量候选
-  P->>W: 批查流程版本、节点能力和绑定
-  alt 缺定义或无可用执行者
-    P-->>U: 列出缺口、可选登记方案或等待原因
+  I->>A: 从资产 MCP 或共享知识库按 Scope、实例与分类查候选
+  I->>W: 查询当前声明、流程、节点能力和可用绑定
+  I-->>P: 分镜、摄影方案、资产复用或新建决定和构图建议
+  opt 缺业务定义且已获授权
+    P->>A: 按 A0、A1 登记 Protobuf 声明
+    A-->>P: 返回声明 ID，继续原方案
+  end
+  alt 仍缺必要定义或节点能力
+    P-->>U: 标明待补项、待授权或等待原因
   else 可构图
-    P->>W: 以预期修订编辑并校验草稿
+    P->>W: 按 Agent 方案编辑并校验草稿，缺实例时预留输入或增加生成节点
     P->>D: P2 BEGIN 保存预览引用与候选依据 COMMIT
-    P-->>U: 分镜、预览和预计调用
+    P-->>U: 分镜、预览、预计调用及发布前待补的绑定
   end
   opt 用户明确批准发布和执行
-    U->>P: 选用版本、操作授权与费用约束
+    U->>P: 选用的资产和资源、操作授权与费用约束
     P->>D: P3 BEGIN 固定批准内容、发布意图与输入 COMMIT
     P->>W: 按原修订发布或检查已发布版本
     W-->>P: 精确版本和计划摘要
@@ -46,7 +50,7 @@ sequenceDiagram
     W-->>P: Job 引用
     P->>D: P5 BEGIN 绑定原 Job COMMIT
     P->>W: 按原 Job 核对运行、终态和选定输出
-    P->>A: 按交付条件入库或核对已有版本
+    P->>A: 按交付条件入库或核对已有入库凭据
     U->>P: 接受或退回当前交付物
     P->>D: P6 BEGIN 按修订记录交付决定，核对项目完成条件 COMMIT
   end
@@ -72,11 +76,11 @@ sequenceDiagram
 
 ## 幂等、重试与权限
 
-- 业务用户通过应用授权。平台核对角色调用关系。workflow 按实际执行工作区校验资源、流程和绑定。只批准预览时停在 P2。
+- 业务用户通过应用授权。平台核对角色调用和代理身份。资产 MCP 按其业务主体与目标操作鉴权，知识库按共享范围返回内容。关联工作区不赋予资产权限。workflow 按实际执行工作区校验资源、流程和绑定。只批准预览时停在 P2。
 - Agent 回送重复或断线，先查原调用。提交键由制片生成并保存在 P4，重试绑定同一主体、工作区、版本和输入。供应商操作不明由 workflow 和 worker 查证，应用不另起计费请求。
 - 用户取消先持久化停止新委托的决定。已受理的 Job 向 workflow 请求取消并查证，提交中断的委托按原身份和请求键查证、取消，禁止通过重新提交查找 Job。若尚未受理，由 workflow 在同一请求范围保留取消决定，拒绝迟到创建。迟到结果不自动交付。已完成资源按保留权处理。
-- 主动换素材、重做镜头或更改执行账号产生新的方案或委托，按原始审批范围判断是否重新确认。无权或绑定失效时明确停止。
+- 主动更换输入资源、重做镜头或更改执行账号产生新的方案或委托，按原始审批范围判断是否重新确认。无权或绑定失效时明确停止。
 
 ## 结果事件
 
-PlanApproved 与 DeliverableAccepted 由[制片](../../domain/0003-production/production.md)产生。需要通过[范围](../../domain/0002-discovery/discovery.md)缩小候选，[资产](../../domain/0001-assets/assets.md)确定业务版本。
+PlanApproved 与 DeliverableAccepted 由[制片](../../domain/0003-production/production.md)产生。需要通过[范围](../../domain/0002-discovery/discovery.md)缩小候选，[资产](../../domain/0001-assets/assets.md)提供当前资料与入库凭据。
