@@ -2,7 +2,7 @@
 
 2026-12-26 · [业务评审](../0001_media-agent.md) · [资产](../../ddd/media_app/domain/0001-assets/assets.md) · [范围](../../ddd/media_app/domain/0002-discovery/discovery.md)
 
-独立 `cmd/media_app` 默认监听 127.0.0.1:18094。`migrations` 从空库建表。业务对象始终由应用管理。Agent 获得工作流登记返回的 definition_id 后可将其作为外部引用传给应用。外部 ID 是逻辑引用，结构和实际资源需在提交执行前单独验证。应用不连工作流数据库。资产 MCP 依据自身业务主体授权，知识库另按共享策略授权。下列工具由应用独立提供，平台网关只转发调用。
+独立 `app/main.go` 默认监听 127.0.0.1:18094。`app/migrations` 从空库建表。业务对象始终由应用管理。Agent 获得工作流登记返回的 definition_id 后可将其作为外部引用传给应用。外部 ID 是逻辑引用，结构和实际资源需在提交执行前单独验证。应用不连工作流数据库。资产 MCP 依据自身业务主体授权，知识库另按共享策略授权。下列工具由应用独立提供，平台网关只转发调用。
 
 ## 两个入口共用的调用约定
 
@@ -37,7 +37,7 @@
 
 启动前为此进程准备独立的空 PostgreSQL 16 数据库与权限为 0600 的 JSON 凭据文件。只允许回环监听。凭据按进程加载，撤销后重启进程。单次请求上限 2 MiB，单次 MCP 调用最多 25 秒，超时写入按原键确认。`-migrate` 显式启用磁盘 SQL 升级，使用专用库的 `schema_migrations`。缺表时拒绝启动。仅在空的验收库或备份后才执行降级，按编号逆序回退。生产认证、公开端点与正式发布未启用。
 
-从仓库根目录运行 `go run ./cmd/media_app -migrate`。`internal/mcpprotocol` 沿用现有 Hertz 与 MCP SDK 适配方式，服务可在无同级源码的情况下构建。归属键来自业务服务凭据。未配置工作流连接时，独立登记资料只需格式合法的声明 ID。
+从仓库根目录运行 `go -C app run . -migrate`。`internal/mcpprotocol` 沿用现有 Hertz 与 MCP SDK 适配方式，服务可在无同级源码的情况下构建。归属键来自业务服务凭据。未配置工作流连接时，独立登记资料只需格式合法的声明 ID。
 
 ```json
 {"name":"save_asset","arguments":{"items":[{"request_key":"new-product-01","input":{"definition_id":"00000000-0000-4000-8000-000000000001","name":"无糖汽水","profile":{"scene":"夏日"}}}]}}
@@ -47,7 +47,7 @@
 
 ## 两服务连接
 
-资产库使用独立域名或端口。`-web ui/dist` 在回环 HTTP 上启用静态站与本机登录。`POST /api/session` 以应用访问令牌换取 15 分钟 HttpOnly、SameSite=Strict 会话，`GET` 读取当前会话，`DELETE` 注销。Cookie 写操作检查 Origin。`POST /api/catalog` 提交一项 `{name,input,request_key?}`，复用 MCP 校验、主体授权和事务回执。
+资产库使用独立域名或端口。`-web ../web/dist` 在回环 HTTP 上启用静态站与本机登录。`POST /api/session` 以应用访问令牌换取 15 分钟 HttpOnly、SameSite=Strict 会话，`GET` 读取当前会话，`DELETE` 注销。Cookie 写操作检查 Origin。`POST /api/catalog` 提交一项 `{name,input,request_key?}`，复用 MCP 校验、主体授权和事务回执。
 
 服务端可将 `CATALOG_WORKFLOW_FILE` 指向本地权限 0600 的 JSON 文件。`tokens` 的键是应用主体，值是为其单独配置的工作流令牌。只读凭据能查询声明和已授权资源。上传图片、关联结果以及制片需要具备对应写权限的凭据。下例只示意结构，需使用真实随机凭据。不要放入前端构建或提交到 Git。
 
@@ -57,7 +57,7 @@
 
 连接只允许 HTTPS 或回环 HTTP。未指定文件时允许手填声明 ID。配置后缺少映射、授权失败、服务离线或声明不可读均拒绝新写入。`save_asset` 优先核对已提交的请求回执。无回执时在事务外经 `get_definition` 验证可读性，再在本地写锁下复查回执并提交。各自的令牌只由相应服务解释，不透传浏览器凭据。本次检查无法证明 profile 已符合全部 Protobuf 约束或资产已可执行。
 
-[独立资产库](../../../ui/README.md)按每批最多 50 项读取摘要，本地筛选后每页展示 20 项。按可见声明键适配商品、虚拟人物与通用表单。输入类型不匹配的字段和其他扩展资料保留在 JSON 中。大规模检索需继续下推到服务端。资料和多个范围成员关系分项写入。部分失败时保留已保存的资产标识和归属，重试剩余项。
+[独立资产库](../../../web/README.md)按每批最多 50 项读取摘要，本地筛选后每页展示 20 项。按可见声明键适配商品、虚拟人物与通用表单。输入类型不匹配的字段和其他扩展资料保留在 JSON 中。大规模检索需继续下推到服务端。资料和多个范围成员关系分项写入。部分失败时保留已保存的资产标识和归属，重试剩余项。
 
 ## 分类映射、借用与适用规则
 
@@ -92,5 +92,5 @@
 
 ## 资产回归验证
 
-- 在测试 PostgreSQL 16 库设置 `ASSET_TEST_DSN` 后运行 `go test -count=1 ./biz/handler/assets`。测试独立建临时 schema，检查迁移 1 至 4 的升级、降级、分类防环、借用去重、排除优先、实例限定、跨主体拒绝、换图历史与竞争失败释放。
-- 在新建的两套回环测试服务上运行 `node ui/tests/assets.browser.mjs`。环境变量 APP_URL、WORKFLOW_URL 指向各自服务，APP_WRITE、APP_READ 分别提供同主体可写和只读凭据，WORKFLOW_WRITE 与服务端映射必须允许同一工作流主体写入。WORKFLOW_UI 指向安装了 Playwright 的工作流前端目录。脚本新建测试数据，验证 Chromium 界面、实际入库后的回执丢失重试、大图预览、工作流版本适用、两次本机特写、历史图片追溯与只读入口。
+- 在测试 PostgreSQL 16 库设置 `ASSET_TEST_DSN` 后运行 `go -C app test -count=1 . ./biz/handler/assets`。测试独立建临时 schema，检查迁移 1 至 4 的升级、降级、分类防环、借用去重、排除优先、实例限定、跨主体拒绝、换图历史与竞争失败释放。
+- 在新建的两套回环测试服务上运行 `node web/tests/assets.browser.mjs`。环境变量 APP_URL、WORKFLOW_URL 指向各自服务，APP_WRITE、APP_READ 分别提供同主体可写和只读凭据，WORKFLOW_WRITE 与服务端映射必须允许同一工作流主体写入。WORKFLOW_UI 指向安装了 Playwright 的工作流前端目录。脚本新建测试数据，验证 Chromium 界面、实际入库后的回执丢失重试、大图预览、工作流版本适用、两次本机特写、历史图片追溯与只读入口。

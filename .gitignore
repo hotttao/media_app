@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+*.local.json
+__pycache__/
+*.pyc
+*.test
+node_modules
+/web/dist/
+/deploy/local/
+/bin/

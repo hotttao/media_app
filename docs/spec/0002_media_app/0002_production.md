@@ -1,12 +1,12 @@
 # 类型登记、短片制片与人物研究
 
-2026-12-27 · [业务评审](../0001_media-agent.md) · [资产连接与鉴权](0001_assets.md) · [工具实现](../../../biz/handler/production/) · [联调场景](../../../../media_infra/deploy/scripts/0003_tests/0038_media_production.py)
+2026-12-27 · [业务评审](../0001_media-agent.md) · [资产连接与鉴权](0001_assets.md) · [工具实现](../../../app/biz/handler/production/) · [联调场景](../../../../media_infra/deploy/scripts/0003_tests/0038_media_production.py)
 
 ## 建议与取舍
 
 保留资产、发现、制片和研究四个领域。登记、制片和研究共用项目列表与修订存储，各自有命令和转换规则。每次决定记录完整快照，适合回看镜头选择和证据。大批量媒体留在设备和工作流，分页与项目容量限制能控制快照开销。若改为事件驱动，需要处理消息乱序、重复投递和通知丢失。当前由应用轮询原 Job，人选择入库位置。
 
-沿用资产服务的逐项 MCP 契约。`list_projects` 传 kind 为 admission、production 或 research。`get_project` 使用 project_id，省略 revision 读取最新修订。项目按业务主体隔离，读者不允许修改。`catalog_projects` 保存当前修订和领取时间，`catalog_project_history` 固定历史。[项目仓储](../../../biz/dal/repo/production/store.go)按预期修订更新，后台短时领取后释放数据库锁，调用远端时不持有项目行锁。
+沿用资产服务的逐项 MCP 契约。`list_projects` 传 kind 为 admission、production 或 research。`get_project` 使用 project_id，省略 revision 读取最新修订。项目按业务主体隔离，读者不允许修改。`catalog_projects` 保存当前修订和领取时间，`catalog_project_history` 固定历史。[项目仓储](../../../app/biz/dal/repo/production/store.go)按预期修订更新，后台短时领取后释放数据库锁，调用远端时不持有项目行锁。
 
 ## 登记与制片
 
@@ -23,6 +23,6 @@
 
 ## 验证依据与待确认项
 
-- [项目单测](../../../biz/workflow/production/service_test.go)覆盖批准边界、过期决定、返工、恢复、设备和证据。双进程场景验证组合交付、旧来源、更换主图、重复回执及跨主体拒绝。
+- [项目单测](../../../app/biz/workflow/production/service_test.go)覆盖批准边界、过期决定、返工、恢复、设备和证据。双进程场景验证组合交付、旧来源、更换主图、重复回执及跨主体拒绝。
 - 授权可配置 `CATALOG_OAUTH_ORIGIN` 和 `CATALOG_OAUTH_CALLBACK`。单实例支持授权码与 S256、令牌轮换和撤权。重启需重新授权，正式多副本部署需要持久化授权和设备身份。
 - 真实模型、平台托管工作区、供应商账户和微信或抖音授权采集器由实际部署提供。未自动配置登录、访问外部主页或启用收费操作。
