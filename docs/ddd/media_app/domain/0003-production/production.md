@@ -12,11 +12,13 @@ related_workflow: [production_run]
 
 ## 能力清单
 
+[当前 MCP 契约与实现范围](../../../../spec/0002_media_app/0002_production.md)以明确工具和项目修订记录状态。下文的聚合描述设计目标。
+
 | 能力 | 结果 | 接口 |
 |---|---|---|
-| 建立简报、分配交付物 | 目标、约束、责任人和验收标准 | 待 IDL 定义 |
-| 选用与批准 | 不可变方案及操作授权边界 | 待 IDL 定义 |
-| 委托与验收 | 一次可查证执行和独立业务结论 | 待 IDL 定义 |
+| 建立简报、分配交付物 | 目标、约束、责任人和验收标准 | plan_production、list_projects |
+| 选用与批准 | 不可变方案及操作授权边界 | get_project、review_production |
+| 委托与验收 | 一次可查证执行和独立业务结论 | review_production、preview_project_resource |
 
 ## 聚合与不变量
 

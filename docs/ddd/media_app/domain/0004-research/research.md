@@ -12,11 +12,13 @@ related_workflow: [profile]
 
 ## 能力清单
 
+[当前 MCP 契约与实现范围](../../../../spec/0002_media_app/0002_production.md)以明确工具和项目修订记录状态。下文的聚合描述设计目标。
+
 | 能力 | 结果 | 接口 |
 |---|---|---|
-| 定义范围与核对进度 | 可恢复任务和缺失项 | 待 IDL 定义 |
-| 冻结清单、选出代表视频 | 可重现的样本集合及选择理由 | 待 IDL 定义 |
-| 提交档案提案 | 逐项证据和人工确认状态 | 待 IDL 定义 |
+| 定义范围与核对进度 | 可恢复任务和缺失项 | start_research、append_research_page、get_project |
+| 冻结清单、选出代表视频 | 可重现的样本集合及选择理由 | review_research 的 freeze |
+| 提交档案提案 | 逐项证据和人工确认状态 | review_research 的 accept 与 reject |
 
 ## 聚合与不变量
 

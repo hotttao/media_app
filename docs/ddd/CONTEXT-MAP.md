@@ -2,7 +2,7 @@
 
 [评审稿](../spec/0001_media-agent.md) · [业务边界](media_app/BOUNDARY.md) · [术语](media_app/CONTEXT.md) · [已确认决定](adr/0001-ownership.md)
 
-media-agent 负责把制作目标变为可选、可验收、可追溯的业务交付。`media_app` 是独立应用的仓库与本设计的服务标识。当前只评审模型，没有确定进程名或创建代码目录。
+media-agent 负责把制作目标变为可选、可验收、可追溯的业务交付。`media_app` 是独立应用的仓库与本设计的服务标识。[首批资产入口](../spec/0002_media_app/0001_assets.md)已可独立运行。下图同时包含待实施的制片与人物研究流程。
 
 ```mermaid
 flowchart LR
