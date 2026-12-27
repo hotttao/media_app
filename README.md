@@ -1,9 +1,21 @@
 # media-agent
 
-独立的短视频制作应用。仓库名为 `media_app`。当前提交只包含领域设计评审稿。
+独立的短视频制作应用。仓库名为 `media_app`。提供业务资产与范围检索、类型登记、制片、人物研究和独立的站点与 MCP。
 
 1. [先看两项服务如何配合](docs/spec/0001_media-agent.md)　用一条汽水广告检验职责、授权与来源追溯。
 2. [服务地图](docs/ddd/CONTEXT-MAP.md)　核对制片、资产与外部平台的决定权。
 3. [领域对象和设计索引](docs/ddd/media_app/BOUNDARY.md)　逐项评审业务规则、逻辑数据和跨领域协作。
+4. [资产工具、数据与启动配置](docs/spec/0002_media_app/0001_assets.md) · [实施计划](docs/plan/0001_media_app/0001_assets.md)
 
-评审范围包括独立应用和通用工作流的协作。原有系统不参与运行、迁移或兼容验收。目录中的逻辑记录和事件用于讨论，尚无生产接口。
+使用 Go 1.26.3 和独立 PostgreSQL 16。按规格设置 `CATALOG_DSN` 和 `CATALOG_AUTH_FILE` 后运行 `go run ./cmd/media_app -migrate`。默认监听 `127.0.0.1:18094`，提供 `GET /health` 和 `POST /mcp`。执行 `go test ./...` 可验证应用规则和协议。当前入口用于本地联调。
+
+## 独立资产库
+
+```sh
+(cd ui && npm ci && npm run build)
+go run ./cmd/media_app -migrate -web ui/dist
+```
+
+使用本应用自己的数据库和访问令牌。按[前端说明](ui/README.md)可单独开发与测试页面。打开 [资产库](http://127.0.0.1:18094/) 即可创建范围、查找资产、查看和修改资料。配置 `CATALOG_WORKFLOW_FILE` 后，编辑器会通过服务端 MCP 读取工作流声明，保存前核实声明可读性。配置方法见[两服务连接](docs/spec/0002_media_app/0001_assets.md#两服务连接)。[制片与人物研究](docs/spec/0002_media_app/0002_production.md)需要此连接。应用不直接访问工作流数据库。
+
+[平台八角色配置](deploy/0001_platform/README.md) · [托管制片入口](tools/producer/README.md) · [授权设备采集](tools/research/README.md) · [本机试用](../media_infra/docs/plan/0010_media-agent-workflow.md#本机人工验收)

@@ -1,0 +1,361 @@
+.ma-side:has(.pr-nav) {
+  overflow-y: auto;
+}
+.ma-side:has(.pr-nav) .ma-brand {
+  margin-bottom: 23px;
+}
+.ma-side .pr-nav {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.ma-side .pr-nav button {
+  height: 37px;
+}
+.pr-user,
+.pr-row,
+.pr-title,
+.pr-between,
+.pr-main a,
+.pr-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pr-user {
+  margin-top: auto;
+  padding: 20px 12px 0;
+  border-top: 1px solid #494639;
+  font-size: 13px;
+}
+.pr-user button {
+  margin-left: auto;
+}
+.pr-main {
+  min-width: 0;
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 44px clamp(20px, 4vw, 64px) 80px;
+  overflow-wrap: anywhere;
+}
+.pr-title,
+.pr-between {
+  justify-content: space-between;
+}
+.pr-title {
+  margin-bottom: 34px;
+}
+.pr-title h1 {
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -.7px;
+  margin: 6px 0;
+}
+.pr-title p,
+.pr-main small,
+.pr-main details p,
+.pr-tip,
+.pr-main label {
+  color: #6a6458;
+}
+.pr-main h2 {
+  font-size: 18px;
+  font-weight: 660;
+  letter-spacing: -.3px;
+}
+.pr-main a {
+  color: inherit;
+  text-decoration: none;
+  gap: 6px;
+}
+.pr-main a:hover,
+.pr-main summary:hover {
+  color: #815905;
+}
+.pr-main .pr-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #fce6a9;
+  border: 1px solid #f6d67a;
+  padding: 5px 12px;
+  border-radius: 22px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #674204;
+  font-weight: 600;
+}
+.pr-list,
+.pr-stack,
+.pr-block,
+.pr-info,
+.pr-fields,
+.pr-film,
+.pr-lineage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.pr-info {
+  padding: 17px;
+  align-content: start;
+  gap: 11px;
+}
+.pr-list {
+  gap: 10px;
+}
+.pr-list-row,
+.pr-block,
+.pr-frame {
+  background: #fffefa;
+  border: 1px solid #e7e1d4;
+  box-shadow: 0 2px 4px #48360a04;
+  border-radius: 16px;
+}
+.pr-main .pr-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 20px;
+  padding: 21px 23px;
+}
+.pr-list-row:hover {
+  border-color: #e8b535;
+  background: #fffcf0;
+}
+.pr-list-row strong,
+.pr-info strong {
+  font-size: 16px;
+}
+.pr-main small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.pr-list-row small {
+  margin-top: 4px;
+}
+.pr-block {
+  padding: clamp(17px, 2.2vw, 30px);
+}
+.ma-app fieldset.pr-block {
+  border: 1px solid #e7e1d4;
+  padding: clamp(17px, 2.2vw, 30px);
+}
+.pr-fields {
+  grid-template-columns: 2fr 1.6fr 1fr;
+  align-items: end;
+}
+.pr-fields > * {
+  min-width: 0;
+}
+.pr-main label {
+  font-size: 13px;
+  display: grid;
+  gap: 7px;
+}
+.pr-main :is(input:not([type="checkbox"]), textarea, select) {
+  border: 1px solid #dedace;
+  min-width: 0;
+  width: 100%;
+  border-radius: 9px;
+  padding: 11px 13px;
+  background: #fff;
+  outline-color: #c39413;
+  color: var(--ink);
+  font-size: 14px;
+}
+.pr-main label.pr-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.pr-main input[type="checkbox"] {
+  accent-color: #846311;
+}
+.pr-main textarea {
+  resize: vertical;
+}
+.pr-main :is(.pr-error, .pr-tip) {
+  padding: 14px 20px;
+  margin-bottom: 15px;
+  border-radius: 12px;
+  line-height: 1.65;
+}
+.pr-error {
+  color: #913d25;
+  background: #ffe4d9;
+}
+.pr-error svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.pr-tip {
+  display: block;
+  background: #fff5cd;
+}
+.pr-main summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #726448;
+}
+.pr-main details[open] summary {
+  margin-bottom: 12px;
+}
+.pr-main details[open] p,
+.pr-main details[open] small {
+  margin-top: 7px;
+}
+.pr-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 16px;
+}
+.pr-frame {
+  min-width: 0;
+  overflow: hidden;
+}
+.pr-image {
+  height: 220px;
+  display: grid;
+  place-items: center;
+  background: #eee9de;
+  position: relative;
+}
+.pr-image img {
+  width: 100%;
+  height: 220px;
+  object-fit: contain;
+}
+.pr-image > span:last-child {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: white;
+  background: #262017cf;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.pr-film {
+  grid-template-columns: minmax(160px, 280px) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+}
+.pr-film video {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  display: block;
+  border-radius: 12px;
+  background: #140f0a;
+}
+.pr-film .pr-lineage {
+  max-height: 280px;
+  overflow: auto;
+  padding: 16px;
+  background: #f7f5ec;
+  border-radius: 12px;
+  gap: 14px;
+}
+.pr-lineage svg {
+  vertical-align: middle;
+}
+.pr-main code {
+  display: block;
+  background: #f7f4ec;
+  font-size: 13px;
+  padding: 12px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+@media (max-width: 800px) {
+  .pr-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pr-main {
+    padding: 22px 16px 55px;
+  }
+  .pr-film {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pr-film video {
+    max-width: 280px;
+    margin: auto;
+  }
+}
+@media (max-width: 740px) {
+  .ma-app.pr-shell {
+    flex-direction: column;
+  }
+  .ma-app .pr-sidebar {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 10px;
+    padding: 12px;
+    border-radius: 15px;
+  }
+  .ma-side.pr-sidebar .ma-brand {
+    margin: 2px 0 11px;
+  }
+  .pr-sidebar .pr-user {
+    position: absolute;
+    top: 24px;
+    right: 30px;
+    padding: 2px;
+    border: 0;
+  }
+  .pr-user span,
+  .pr-user > svg {
+    display: none;
+  }
+  .pr-sidebar .pr-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .pr-title h1 {
+    font-size: 25px;
+  }
+  .pr-title {
+    margin-bottom: 22px;
+  }
+  .pr-main .pr-list-row {
+    gap: 6px;
+    padding: 16px;
+  }
+  .pr-user button {
+    padding: 4px;
+  }
+  .pr-row {
+    gap: 8px;
+  }
+}
+.pr-candidates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  background: #f7f5ec;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.pr-candidates .pr-row {
+  align-items: end;
+}
+.pr-candidates .pr-match {
+  border-top: 1px solid #e6dfd1;
+  padding-top: 10px;
+}
+.pr-match > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.pr-candidates small[role="alert"] {
+  color: #914324;
+}
