@@ -23,27 +23,41 @@ func read(path string) []byte {
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		log.Fatal("usage: verify <platform sample directory>")
+	if len(os.Args) < 2 || len(os.Args) > 3 {
+		log.Fatal("usage: verify <platform sample directory> [workflow service YAML]")
 	}
 	dir := os.Args[1]
 	spec, err := application.Parse(read(filepath.Join(dir, "0002_app.yaml")), true)
 	if err != nil {
 		log.Fatalf("AppSpec invalid: %#v", err)
 	}
-	for _, path := range []string{"0001_service.yaml", "../../../media_workflow/deploy/0001_platform/0001_service.yaml"} {
-		svc, err := servicespec.Parse(read(filepath.Join(dir, path)))
+	app, workflow := spec.Spec.Servers["media-app"], spec.Spec.Servers["media-workflow"]
+	if len(spec.Spec.Servers) != 2 || !app.Identify || workflow.Identify || workflow.URL == "" ||
+		len(app.Headers)+len(workflow.Headers) > 0 {
+		log.Fatal("only media-app may identify callers, static MCP headers are forbidden")
+	}
+	services := map[string]string{"media-app": filepath.Join(dir, "0001_service.yaml")}
+	if len(os.Args) == 3 {
+		services["media-workflow"] = os.Args[2]
+	}
+	for id, path := range services {
+		svc, err := servicespec.Parse(read(path))
 		if err != nil {
 			log.Fatalf("%s: %v", path, err)
 		}
-		if spec.Spec.Servers[svc.ID].URL != svc.URL {
+		if id != svc.ID || spec.Spec.Servers[id].URL != svc.URL {
 			log.Fatalf("unmatched MCP URL for %s", svc.ID)
 		}
 		fmt.Println("catalog", svc.ID, svc.URL)
 	}
 	available := []application.Resource{{ID: "provider", Name: "main-provider", Kind: "provider", Own: true}}
 	for id, agent := range spec.Spec.Agents {
-		if agent.Prompt == nil {
+		_, local := agent.MCP["media-app"]
+		_, remote := agent.MCP["media-workflow"]
+		if !local || remote != (id == "visual" || id == "editor" || id == "closeup") {
+			log.Fatalf("unexpected MCP bindings for %s", id)
+		}
+		if agent.Prompt == nil || *agent.Prompt != "media-"+id {
 			log.Fatalf("missing prompt for %s", id)
 		}
 		name := *agent.Prompt

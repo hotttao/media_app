@@ -1,46 +1,81 @@
-# 在平台接入 Media Agent
+# 发布 Media App 的八个 Agent
 
-[服务目录样例](0001_service.yaml) 描述业务服务 `media-app`，只提供 MCP。[应用样例](0002_app.yaml) 配置八个 Agent，另复用已有的 `media-workflow`。两个地址使用示例域名，所有模型使用占位名。文件本身不会发布或启动服务。
+用户从 Media App 进入制片会话。应用后端按登录会话确定业务主体，为它开通平台托管用户和工作区。制片可以核对资产、调用协作角色和创建草稿。**正式执行、费用确认和审核由用户在 Media App 中完成。** 模型对话和跨角色推理本身仍可能产生模型费用。
 
-## 角色与入口
+## 角色和权限
 
-| Agent | 用户交给它的任务 | 主要工具 |
+| Agent | 职责 | 可用工具举例 |
 |---|---|---|
-| producer 制片协调 | 接收简报、分派、核对用户批准和交付 | plan_production、review_production、get_project |
-| writer 编剧 | 以可证实的卖点编排字幕和分镜 | get_asset、get_project |
-| director 导演 | 安排镜头时长、顺序和叙事 | get_project、get_asset |
-| visual 摄影美术 | 对照主图提出构图与色调建议 | preview_asset_resource、list_workflow_capabilities |
-| librarian 资产 | 核验范围、资产声明、修订及主图 | discover_candidates、register_asset_definition、save_asset |
-| editor 剪辑调色 | 检查预览，追溯镜头来源和返工影响 | preview_project_resource、trace_resource |
-| closeup 特写 | 按品类选择版本，按需配置并发布节点 | list_workflow_releases、save_workflow_draft、publish_workflow |
-| researcher 人物研究 | 接收获授权样本，跟踪证据与部分采纳 | start_research、append_research_page、review_research |
+| producer 制片协调 | 接收简报、核对主图、分派和回读草稿 | list_assets、plan_production、get_project |
+| writer 编剧 | 根据已证实的卖点编排字幕与分镜 | get_asset、get_project |
+| director 导演 | 检查时长、顺序及衔接 | get_project、get_asset |
+| visual 摄影美术 | 根据主图提出构图与色调建议 | preview_asset_resource、list_asset_resources |
+| librarian 资产 | 核实使用范围、声明和主图修订 | discover_candidates、get_asset |
+| editor 剪辑调色 | 核实预览、来源及返工影响 | preview_project_resource、get_project |
+| closeup 特写 | 按品类建议构图与有效版本 | list_asset_releases、list_asset_resources |
+| researcher 人物研究 | 查阅已登记的授权样本，列出证据与缺失项 | list_projects、get_project |
 
-各角色有独立的 [Prompt 正文](prompts/)。制片的 `calls` 将目标标记为该用户范围可调用。它不限制哪些调用方可以访问目标，也不赋予业务权限。服务端仍须核对工具可见性、资源归属和写入条件。只读要求要用只读主体及服务端策略落实，Prompt 仅约束行为。生产计划中已有的六项角色说明不能证明模型或多个工作区已运行。
+[角色提示词](prompts/)描述分工。[AppSpec](0002_app.yaml) 的 `calls` 把七个目标标记为用户范围可调用。平台是否支持 `call_agent` 和 `get_agent_result` 需按实际环境验收。工作区已创建或草稿里有角色说明都不足以证明各角色已执行。
 
-## 接入准备
+自有 `media-app` 开启 `identify_caller`。平台 identity 必须配置 `PLATFORM_SIGNING_KEY`。应用后端从配置的可信平台读取 `/.well-known/jwks.json`，核验 `X-Platform-Caller` 的 ES256 签名、受众、签发时间、有效期及用户和工作区字段。仅按已配置的 `ext` 查找业务主体，普通请求头、工具参数不能指定主体。有声明但无效、重复、过期、未映射或未启用验签时返回 401，同时携带的 Bearer 不能绕过校验。独立 MCP 客户端没有调用者声明时沿用原有 Bearer 或 OAuth。
 
-1. 提供者用不同 HTTPS 来源反向代理两套 MCP。将 `https://media.example.com/mcp`、`https://workflow.example.com/mcp` 换成实际地址。AppSpec 与每个目录项的 ID、来源及完整路径须一致。Workflow 目录由其提供者维护，参考 [Workflow ServiceSpec](../../../media_workflow/deploy/0001_platform/0001_service.yaml)。应用独立站与平台插件分别交付。
-2. 两套服务各自授权。示例选择远端 OAuth，不声明 `identify_caller`。由平台为工作区所有者发现两套授权服务器并取得各来源的 Bearer。托管用户须有产品可用的授权流程。仅有本地联调令牌或未配置远端授权时，先停在本机 MCP 验收。普通请求头不能证明身份，禁止将 Bearer 或应用密钥放进 YAML。服务端另用 `CATALOG_WORKFLOW_FILE` 将业务主体映射到 Workflow 访问令牌，核对它能访问同一批声明、主图和发布项。
-3. 由提供者使用对应注册令牌向平台 `PUT /services/v1/spec` 提交目录声明。此操作立即改变目录，不支持只读预览。检查 `GET /api/mcp-catalog` 的服务 ID 与 URL。确认当前平台已提供跨角色调用工具及可用的引擎。
-4. 管理员创建应用并给应用团队共享模型供应商和环境。在部署副本中将所有 `main-provider`、`main-model`、`codex` 替换为可用供应商、真实模型和引擎。以应用后端 Basic 身份依次 `PUT /apps/v1/prompts/{name}`，name 使用文件名去掉 .md，正文为含 content 字符串的 JSON 对象。提交 AppSpec 时平台会锁定这些 Prompt 当时的版本。
-5. 先对 `PUT /apps/v1/spec?dry_run=true` 提交完整 YAML，核对八项创建或预期更新、资源授权和删除风险。经审核再提交正式版本，不默认开启 prune。通过 `GET /apps/v1/spec/status` 核实状态。产品后端按其登录用户确保 `PUT /apps/v1/users/{external_id}` 和所需的 `PUT /apps/v1/users/{external_id}/agents/{agent}`，检查 blocked 与 up_to_date。凭据和用户令牌都由后端保管。
+各角色共享同一业务主体的 MCP 范围。签名调用只开放该主体可读的查询，允许写入时仅额外开放 `plan_production`。服务端同时限制工具发现与直接调用，隐藏审批、取消、重试、删除、采纳等操作。提示词不提供角色级访问控制。
 
-## 人工验证
+## 部署准备
 
-先在各自的工作区执行 MCP 初始化和工具发现。调用工具时 `arguments.items` 含 1 至 16 项，每项包含 `input`。写操作额外提供稳定的 `request_key`，按项检查结果。请求超时后查证原操作，不能把整个批次当作原子事务。
+1. 平台管理员注册应用，将运行环境和模型供应商共享给应用团队。服务端的 `CATALOG_PLATFORM_FILE` 指向仓库外权限为 0600 的普通 JSON 文件。示例值须替换。每条 `owner` 必须匹配本应用的业务主体，用唯一稳定的 `external_id` 标识该用户。不要复用已分配给其他主体的外部 ID。`read_only` 必须显式填写。外部 ID 使用 1 至 128 位 ASCII 字母、数字或 `._@+-`，不能取 `.` 或 `..`。平台地址要求 HTTPS，本机允许 `http://127.0.0.1:18000` 等回环地址。
 
-- 让制片为一款已有主图的商品规划两镜短片。仅要求预览时应得到草稿和待确认事项，无新 Job。批准当前修订后观察项目、镜头和合成记录。只返工一个镜头，复核旧成片和未改镜头的来源。
-- 由特写角色选择有效版本。撤下版本后确认新作业被拒绝，历史快照仍能查阅。撤销其中一个服务的授权，确认受影响的工作区无法再调用该服务。
-- 人物研究使用已获授权的样本，验证暂停、续传、冻结、拒绝和部分采纳。未部署采集设备时仅验证样本登记，不宣称已采集外部平台。
-- 再用另一用户验证工作区、项目和资产隔离。对同一授权主体的多个角色核对共享范围。知识库分享权限另行验证。
+   ```json
+   {
+     "platform_url": "https://platform.example.com",
+     "client_id": "media-app",
+     "client_secret": "replace-with-application-secret",
+     "mode": "platform",
+     "users": [
+       {"owner": "studio-42", "external_id": "customer-42", "display_name": "示例用户", "read_only": false}
+     ]
+   }
+   ```
 
-平台协议见 [App 接入](../../../media_infra/docs/interface/app.md)、[组合发布与回退](../../../media_infra/docs/interface/integration.md)、[MCP 身份与绑定](../../../media_infra/docs/interface/mcp.md)。
+2. 服务提供者将[目录样例](0001_service.yaml)中的地址改为对平台网关可达的真实 `/mcp`。按[服务目录发布](../../../media_infra/docs/interface/service.md)用专属注册令牌提交，核对 `GET /api/mcp-catalog` 的 ID 和完整 URL。服务目录没有预览模式，下面的应用发布工具不会提交目录。AppSpec 中仅有地址仍不足以挂载工具。控制面按目录中的服务 ID、来源和路径匹配成功后才生成运行时代理地址。若先建了工作区，补发目录后需要重新加载 Agent 配置。内网或 HTTP 联调时，将规范化的完整来源加入网关的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。容器内的回环地址指向容器自身。
+3. 业务服务通过 `CATALOG_WORKFLOW_FILE` 映射主体到 Workflow 服务端凭据。它与 Agent 直接访问独立 Workflow 的授权分开管理。默认发布只挂载 `media-app`。若独立服务提供者已[发布 Workflow 目录](../../../media_workflow/deploy/0001_platform/0001_service.yaml)，并为每个相关工作区所有者提供可核验的**只读 OAuth**，才可启用直接访问。没有只读授权时保持默认配置，避免把可执行作业的凭据交给 Agent。
 
-## 离线检查
+## 离线校验
 
-三个仓库放在同一个父目录。从 media_app 根目录执行下列命令。校验程序调用平台的 ServiceSpec 和 AppSpec 解析器，核对目录地址、角色引用和本地 Prompt，使用占位模型供应商与模拟的 Prompt 第 1 版进行资源解析。不会向平台提交配置，也不验证真实授权、模型可用性或 Agent 回合。
+在 `media_app` 根目录运行，旁边需要 `media_infra` 仓库。校验程序用控制面的实际解析器、占位模型和模拟的 Prompt 第 1 版解析八个角色。如需核对独立 Workflow 地址，在第一条 go 命令末尾追加对应 ServiceSpec 的绝对路径。发布测试只使用本机临时 HTTP 服务。
 
 ```sh
-sample="$PWD/deploy/0001_platform"
-GOPROXY=off go -C ../media_infra/control_plane run -mod=readonly "$sample/verify.go" "$sample"
+export SAMPLE_DIR="$PWD/deploy/0001_platform"
+GOPROXY=off go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/verify.go" "$SAMPLE_DIR"
+GOPROXY=off go -C ../media_infra/control_plane test -mod=readonly "$SAMPLE_DIR/publish.go" "$SAMPLE_DIR/publish_test.go"
 ```
+
+## 预览和提交
+
+[发布程序](publish.go)从配置文件读取应用密钥，不把密钥写入模板。来源不带路径或尾斜杠，使用小写主机名，省略默认端口。HTTP 联调时发布进程也要设置与网关一致的 `MCP_PROXY_PRIVATE_ORIGINS`。下列命令默认仅向指定平台发送 `PUT /apps/v1/spec?dry_run=true`，不会上传 Prompt 或写入模板。
+
+```sh
+export CATALOG_PLATFORM_FILE="$HOME/.config/media-app/platform.json"
+export MEDIA_APP_ORIGIN=https://media.example.com
+export MEDIA_PROVIDER=main-provider MEDIA_MODEL=main-model MEDIA_AGENT_TYPE=codex
+export SAMPLE_DIR="$PWD/deploy/0001_platform"
+go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/publish.go" "$SAMPLE_DIR"
+```
+
+首次部署前平台可能因缺少 Prompt 返回 400。后续预览使用平台当前的 Prompt 版本。核对输出中的平台、应用、地址、角色、模型和本地 Prompt，获得发布授权后才运行以下命令。
+
+```sh
+go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/publish.go" --apply "$SAMPLE_DIR"
+```
+
+`--apply` 依次上传八份 Prompt，重新预览完整声明，成功后提交 AppSpec 并查询 `/apps/v1/spec/status`。不会启用 `prune`。若预览失败，已经上传的 Prompt 会保留，修正后可按相同内容重试。提交成功后检查各角色的 `blocked`、`up_to_date` 和工作区数量。
+
+只有在先前确认独立授权的情况下才设置 `MEDIA_WORKFLOW_ORIGIN`，并在预览和提交命令的目录参数前均加入 `--workflow-read-only`。该开关仅给 visual、editor 和 closeup 增加 Workflow 绑定，不会发起 OAuth、核查用户授权或把写权限凭据降级为只读。独立 `media-workflow` 不声明 `identify_caller`，必须与 Media App 使用不同来源。
+
+## 验收
+
+- 登录有主图的用户，要求制片核对商品并创建两镜草稿。核对返回的项目 ID、修订和主图，确认没有新 Job。MCP 的 `arguments.items` 每批 1 至 16 项，每项含 `input`。草稿写入还需稳定的 `request_key`。超时后先核对项目，相同请求才复用原键。
+- 检查 `tools/list` 没有 `review_production`，直接调用也必须失败。切换用户确认另一主体不能看到原有资产和项目。授权只读的主体不得创建草稿。
+- 在独立 Workflow 已启用的环境中撤销其 OAuth，确认直连查询失效。自有 Media App 的签名调用应继续有效。
+
+协议详见[应用接入](../../../media_infra/docs/interface/app.md)、[组合发布与回退](../../../media_infra/docs/interface/integration.md)和[MCP 身份与绑定](../../../media_infra/docs/interface/mcp.md)。

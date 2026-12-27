@@ -1,8 +1,9 @@
-# Replace both origins and all model references before deployment.
+# Full template. Use publish.go to omit Workflow unless read-only OAuth is already granted.
 apiVersion: nap.app/v1
 mcp_servers:
   media-app:
     url: https://media.example.com/mcp
+    identify_caller: true
   media-workflow:
     url: https://workflow.example.com/mcp
 agents:

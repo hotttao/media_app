@@ -12,6 +12,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"media_app/biz/shared/catalog"
 	"media_app/internal/mcpprotocol"
+	nap "media_infra/pkg/server-sdk"
 )
 
 type Executor interface {
@@ -46,6 +47,10 @@ func build(t catalog.Tool) (operation, error) {
 }
 
 func New(name string, credentials auth, executor Executor, tools []catalog.Tool, servers ...*OAuth) (http.Handler, error) {
+	return newHandler(name, credentials, executor, tools, nil, servers...)
+}
+
+func newHandler(name string, credentials auth, executor Executor, tools []catalog.Tool, platform *platformAuth, servers ...*OAuth) (http.Handler, error) {
 	ops := make([]operation, 0, len(tools))
 	seen := map[string]bool{}
 	for _, t := range tools {
@@ -59,14 +64,24 @@ func New(name string, credentials auth, executor Executor, tools []catalog.Tool,
 		ops = append(ops, op)
 		seen[t.Name] = true
 	}
-	h := mcpprotocol.NewNamedHandler(name, true, func(_ context.Context, header http.Header) (mcpprotocol.Caller, int, error) {
-		p, ok := credentials.caller(header, servers...)
+	h := mcpprotocol.NewNamedHandler(name, true, func(ctx context.Context, header http.Header) (mcpprotocol.Caller, int, error) {
+		// Even an empty or duplicate statement precludes Bearer fallback.
+		_, signed := header[nap.CallerHeader]
+		var p principal
+		var ok bool
+		if signed {
+			p, ok = platform.authenticate(ctx, header)
+		} else {
+			p, ok = credentials.caller(header, servers...)
+		}
 		if !ok {
 			return nil, http.StatusUnauthorized, errAuth
 		}
 		c := &caller{owner: p.owner, executor: executor}
 		for _, op := range ops {
-			if p.readOnly && op.tool.Write {
+			// Filter the single operation set used by tools/list and tools/call.
+			// Signed agents may draft plans, never approve, cancel or trigger jobs.
+			if op.tool.Write && (p.readOnly || signed && op.tool.Name != "plan_production") {
 				continue
 			}
 			c.ops = append(c.ops, op)

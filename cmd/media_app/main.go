@@ -7,6 +7,7 @@ import (
 	"flag"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	productiontools "media_app/biz/handler/production"
 	assetservice "media_app/biz/service/assets"
 	"media_app/biz/shared/client/definitions"
+	"media_app/biz/shared/client/platform"
 	"media_app/biz/workflow/catalogrun"
 	"media_app/biz/workflow/production"
 	"media_app/internal/mcpprotocol"
@@ -51,6 +53,10 @@ func run(addr, dir, web string, migrate bool) error {
 		return err
 	}
 	oauth, err := catalogmcp.NewOAuth(os.Getenv("CATALOG_OAUTH_ORIGIN"), os.Getenv("CATALOG_OAUTH_CALLBACK"), auth)
+	if err != nil {
+		return err
+	}
+	agents, err := platform.Load(os.Getenv("CATALOG_PLATFORM_FILE"))
 	if err != nil {
 		return err
 	}
@@ -86,11 +92,20 @@ func run(addr, dir, web string, migrate bool) error {
 	tools = append(tools, assets.ExtendedTools(assetrepo.New(db), remote)...)
 	projects := &production.Service{Store: productionrepo.New(db), Assets: assetservice.New(assetrepo.New(db)), Source: assetrepo.New(db), Workflow: remote}
 	tools = append(tools, productiontools.Tools(projects, remote)...)
-	endpoint, err := catalogmcp.New("media-agent", auth, executor, tools, oauth)
+	var endpoint http.Handler
+	if agents != nil {
+		owners := map[string]catalogmcp.PlatformOwner{}
+		for _, u := range agents.Users() {
+			owners[u.ExternalID] = catalogmcp.PlatformOwner{Owner: u.Owner, ReadOnly: u.ReadOnly}
+		}
+		endpoint, err = catalogmcp.NewWithPlatform("media-agent", auth, executor, tools, agents.Verifier, owners, oauth)
+	} else {
+		endpoint, err = catalogmcp.New("media-agent", auth, executor, tools, oauth)
+	}
 	if err != nil {
 		return err
 	}
-	h := server.Default(server.WithHostPorts(addr), server.WithMaxRequestBodySize(2<<20), server.WithReadTimeout(10*time.Second), server.WithWriteTimeout(30*time.Second))
+	h := server.Default(server.WithHostPorts(addr), server.WithMaxRequestBodySize(2<<20), server.WithReadTimeout(10*time.Second), server.WithSenseClientDisconnection(true), server.WithWriteTimeout(30*time.Second))
 	oauth.Register(h)
 	h.GET("/health", func(ctx context.Context, c *app.RequestContext) {
 		ctx, cancel := context.WithTimeout(ctx, time.Second)
@@ -106,7 +121,7 @@ func run(addr, dir, web string, migrate bool) error {
 		defer cancel()
 		mcpprotocol.ServeHertz(ctx, c, endpoint)
 	})
-	if err := catalogmcp.RegisterWeb(h, web, auth, executor, tools, oauth); err != nil {
+	if err := catalogmcp.RegisterApplication(h, web, auth, executor, tools, agents, oauth); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())

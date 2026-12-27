@@ -11,6 +11,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	gorm.io/driver/postgres v1.5.11
 	gorm.io/gorm v1.31.2
+	media_infra/pkg/server-sdk v0.0.0
 )
 
 require (
@@ -44,3 +45,5 @@ require (
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/protobuf v1.36.7 // indirect
 )
+
+replace media_infra/pkg/server-sdk => ../media_infra/pkg/server-sdk

@@ -20,9 +20,11 @@ import (
 	"github.com/cloudwego/hertz/pkg/app/server"
 
 	"media_app/biz/shared/catalog"
+	"media_app/biz/shared/client/platform"
 )
 
 type webAPI struct {
+	platform    *platform.Connection
 	credentials auth
 	oauth       *OAuth
 	executor    Executor
@@ -33,7 +35,11 @@ type webAPI struct {
 // RegisterWeb is independent of /mcp. A server-side proxy can use Bearer
 // credentials even when no standalone UI bundle is installed.
 func RegisterWeb(h *server.Hertz, dist string, credentials auth, executor Executor, tools []catalog.Tool, servers ...*OAuth) error {
-	api := &webAPI{credentials: credentials, executor: executor, ops: make(map[string]operation)}
+	return RegisterApplication(h, dist, credentials, executor, tools, nil, servers...)
+}
+
+func RegisterApplication(h *server.Hertz, dist string, credentials auth, executor Executor, tools []catalog.Tool, agents *platform.Connection, servers ...*OAuth) error {
+	api := &webAPI{platform: agents, credentials: credentials, executor: executor, ops: make(map[string]operation)}
 	if len(servers) == 1 {
 		api.oauth = servers[0]
 	}
@@ -53,6 +59,8 @@ func RegisterWeb(h *server.Hertz, dist string, credentials auth, executor Execut
 			return err
 		}
 		api.sessions = newWebSessions()
+		h.GET("/api/app/me", api.me)
+		h.Any("/api/app/nap/*tail", api.agent)
 		h.GET("/", func(_ context.Context, c *app.RequestContext) {
 			if _, ok := webOrigin(c, false); !ok {
 				return
