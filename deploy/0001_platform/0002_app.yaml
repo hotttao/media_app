@@ -1,0 +1,49 @@
+# Replace both origins and all model references before deployment.
+apiVersion: nap.app/v1
+mcp_servers:
+  media-app:
+    url: https://media.example.com/mcp
+  media-workflow:
+    url: https://workflow.example.com/mcp
+agents:
+  producer:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-producer
+    calls: [writer, director, visual, librarian, editor, closeup, researcher]
+    mcp: { media-app: {} }
+  writer:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-writer
+    mcp: { media-app: {} }
+  director:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-director
+    mcp: { media-app: {} }
+  visual:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-visual
+    mcp: { media-app: {}, media-workflow: {} }
+  librarian:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-librarian
+    mcp: { media-app: {} }
+  editor:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-editor
+    mcp: { media-app: {}, media-workflow: {} }
+  closeup:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-closeup
+    mcp: { media-app: {}, media-workflow: {} }
+  researcher:
+    runtime: { agent_type: codex }
+    model: { provider: main-provider, name: main-model }
+    prompt: media-researcher
+    mcp: { media-app: {} }
