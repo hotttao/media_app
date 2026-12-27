@@ -24,6 +24,9 @@ export class Catalog {
   async session(method = "GET", token?: string): Promise<Session> {
     return this.request("/session", method, token ? { token } : undefined);
   }
+  async app<T>(path: string, method = "GET", payload?: object): Promise<T> {
+    return this.request(`/app${path}`, method, payload);
+  }
   private async request(path: string, method: string, payload?: unknown) {
     const response = await fetch(this.base + path, {
       method,
@@ -36,7 +39,8 @@ export class Catalog {
     if (response.status === 204) return;
     if (response.status === 401) this.expired();
     const item = await response.json().catch(() => ({ code: "bad_response" }));
-    if (!response.ok || item.code) throw new RequestError(item.code || "request_failed", item.details);
+    if (!response.ok || item?.code)
+      throw new RequestError(item?.code || item?.error || "request_failed", item?.details);
     return item;
   }
   async call<T>(name: string, input: object = {}, write = false): Promise<T> {

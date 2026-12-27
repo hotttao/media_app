@@ -1,5 +1,5 @@
 import { ArrowRight, Clapperboard, Image, KeyRound, Tag, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Catalog, type Session } from "./api";
 import "./access.css";
 
@@ -10,6 +10,22 @@ export function Access({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [client] = useState(() => new Catalog(() => setUser(null)));
+  const channel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const updates = new BroadcastChannel("media-app-session");
+    channel.current = updates;
+    updates.onmessage = (event) => {
+      if (event.data === "logout") {
+        setUser(null);
+        setError("");
+      }
+    };
+    return () => {
+      channel.current = null;
+      updates.close();
+    };
+  }, []);
   useEffect(() => {
     client
       .session()
@@ -23,6 +39,7 @@ export function Access({
   async function logout() {
     try {
       await client.session("DELETE");
+      channel.current?.postMessage("logout");
       setUser(null);
       setError("");
     } catch {
@@ -59,8 +76,8 @@ export function Access({
           ))}
         </div>
         <section>
-          <h2>{"为下一条短片挑选资产"}</h2>
-          <p>{"按范围整理商品、人物和拍摄资料。"}</p>
+          <h2>{"从创意到分镜"}</h2>
+          <p>{"和制片 Agent 一起挑选素材、规划下一条短片。"}</p>
         </section>
       </aside>
       <div className="ma-login">
@@ -90,7 +107,7 @@ export function Access({
             <Brand size={23} />
             Media App
           </div>
-          <h1>{"登录资产库"}</h1>
+          <h1>{"登录 Media App"}</h1>
           <p>{"使用本服务签发的访问令牌登录。"}</p>
           <label>
             {"访问令牌"}

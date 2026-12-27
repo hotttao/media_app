@@ -1,5 +1,5 @@
-import { Boxes, Clapperboard, FileCode2, FolderKanban, LogOut, ScanFace } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Boxes, Clapperboard, FileCode2, FolderKanban, LogOut, ScanFace, Sparkles } from "lucide-react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Access } from "./Access";
 import { BrandMark } from "./AssetArt";
@@ -8,7 +8,9 @@ import type { Catalog, Session } from "./api";
 import { Projects } from "./pages/production/Projects";
 import "./pages/production/production.css";
 
+const Agent = lazy(() => import("./pages/agent/Agent"));
 const routes = [
+  { id: "agent", label: "制片 Agent", icon: Sparkles },
   { id: "assets", label: "资产库", icon: Boxes },
   { id: "production", label: "短片制片", icon: Clapperboard },
   { id: "research", label: "人物研究", icon: ScanFace },
@@ -56,19 +58,25 @@ function Site({ api, session, logout }: { api: Catalog; session: Session; logout
           <span>
             {session.owner} · {session.read_only ? "只读" : "可编辑"}
           </span>
-          <button type="button" aria-label="退出登录" onClick={logout}>
-            <LogOut />
+          <button type="button" className="ma-signout" onClick={logout}>
+            <LogOut aria-hidden="true" />退出登录
           </button>
         </div>
       </aside>
-      <Projects
-        key={hash}
-        kind={current.id}
-        id={id}
-        title={current.label}
-        api={api}
-        readOnly={session.read_only}
-      />
+      {current.id === "agent" ? (
+        <Suspense fallback={<main className="pr-main">正在打开制片台…</main>}>
+          <Agent api={api} session={session} />
+        </Suspense>
+      ) : (
+        <Projects
+          key={hash}
+          kind={current.id}
+          id={id}
+          title={current.label}
+          api={api}
+          readOnly={session.read_only}
+        />
+      )}
     </div>
   );
 }

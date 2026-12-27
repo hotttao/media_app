@@ -1,12 +1,10 @@
 // Run against a freshly migrated disposable pair of services, with the same
-// credentials and Playwright path as the platform's catalog browser tests.
+// credentials as the platform's catalog browser tests.
 // The app's workflow connection must be writable.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createRequire } from "node:module";
-import path from "node:path";
-const { APP_URL, APP_WRITE, APP_READ, WORKFLOW_URL, WORKFLOW_UI, WORKFLOW_WRITE } = process.env;
-const { chromium } = createRequire(path.resolve(WORKFLOW_UI, "package.json"))("playwright");
+import { chromium } from "playwright";
+const { APP_URL, APP_WRITE, APP_READ, WORKFLOW_URL, WORKFLOW_WRITE } = process.env;
 for (const url of [APP_URL, WORKFLOW_URL]) assert.equal(new URL(url).hostname, "127.0.0.1");
 function client(url, token) {
   return async (name, input, write = false) => {
@@ -74,7 +72,7 @@ try {
     await click("登录");
     await button("无糖汽水").waitFor();
   };
-  await page.goto(APP_URL);
+  await page.goto(new URL("#assets", APP_URL).href);
   await login(APP_WRITE);
   await click("范围与发现");
   await ready();

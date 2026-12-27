@@ -10,15 +10,25 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@neutree-ai/ui-sdk": "0.4.0",
+    "i18next": "25.10.10",
     "lucide-react": "0.542.0",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-i18next": "15.7.4",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@types/react": "18.3.28",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "4.7.0",
+    "playwright": "1.61.1",
+    "postcss": "8.5.35",
+    "tailwindcss": "3.4.19",
+    "tailwindcss-animate": "1.0.7",
     "typescript": "5.6.3",
     "vite": "6.4.2"
   }

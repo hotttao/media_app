@@ -1,0 +1,291 @@
+/* SDK utilities are scoped to .producer; keep preflight off on the existing pages. */
+@tailwind base;
+@tailwind utilities;
+.producer :where(*, ::before, ::after) {
+  border: 0 solid #e0dacc;
+}
+.ma-app:has(.producer) {
+  background: radial-gradient(ellipse at 80% 102%, #f6e5b3, transparent 56%), #f6f4ed;
+}
+.producer {
+  flex: 1;
+  min-width: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 30px clamp(22px, 4vw, 80px);
+  overflow: auto;
+}
+.producer-top,
+.producer-top label,
+.producer-films,
+.producer a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.producer-top {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.producer-top h1 {
+  font-size: 22px;
+  letter-spacing: -.6px;
+}
+.producer-top strong {
+  font-size: 13px;
+  color: #71420c;
+  background: #ffe5a0;
+  padding: 5px 12px;
+  border-radius: 24px;
+}
+.producer-top label {
+  margin-left: auto;
+  max-width: min(46%, 258px);
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #ded9cc;
+  background: #ffffff73;
+  border-radius: 10px;
+}
+.producer-top select {
+  background: transparent;
+  height: 37px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.producer-stage {
+  width: min(100%, 800px);
+  min-height: 0;
+  flex: 1;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.producer-stage > *:not(.producer-thread) {
+  flex-shrink: 0;
+}
+.producer-stage.welcome {
+  flex: none;
+  min-height: auto;
+  margin: auto;
+  padding: 32px 0 7vh;
+}
+.producer-intro {
+  margin: auto;
+  text-align: center;
+}
+.producer-intro :is(h1, h2) {
+  font-size: clamp(26px, 3.1vw, 43px);
+  line-height: 1.35;
+  letter-spacing: -1.6px;
+}
+.producer-intro p {
+  margin: 12px 0 18px;
+  color: var(--sub);
+  font-size: 15px;
+}
+.producer-mark {
+  position: relative;
+  margin: 0 auto 24px;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 78px;
+  border-radius: 24px;
+  transform: rotate(-8deg);
+  background: linear-gradient(145deg, #ffdc73, #ffbd1b);
+  box-shadow: inset 0 1px 2px #fff5cf, 0 5px #e99c09, 0 14px 25px #85590325;
+}
+.producer-mark .lucide:first-child {
+  width: 48px;
+  height: 48px;
+}
+.producer-mark .lucide + .lucide {
+  position: absolute;
+  right: -19px;
+  top: -11px;
+  width: 34px;
+  height: 34px;
+  fill: #fff9da;
+}
+.producer-thread {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  padding: 18px 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.producer-md {
+  font-size: 15px;
+  line-height: 1.8;
+  overflow: auto;
+}
+.producer-md table {
+  border-collapse: collapse;
+  background: #ffffff8c;
+}
+.producer-md :is(td, th) {
+  border: 1px solid #d3cbb7;
+  padding: 6px 10px;
+}
+.producer-md :is(h1, h2, h3) {
+  font-size: 1.15em;
+  margin: 12px 0 6px;
+}
+.producer-md p + p {
+  margin-top: 10px;
+}
+.producer-md pre {
+  white-space: pre-wrap;
+}
+.producer a {
+  text-decoration: none;
+  color: var(--accent);
+  justify-content: center;
+  gap: 5px;
+}
+.producer-md a {
+  display: inline;
+  text-decoration: underline;
+}
+.producer .producer-compose > div > div {
+  border: 1px solid #dfd7c6;
+  border-radius: 20px;
+  padding: 6px;
+  background-color: #fffefbf2;
+  box-shadow: 0 12px 32px #6545080d, 0 3px 5px #72500c08;
+}
+.producer .producer-compose > div > div:focus-within {
+  border-color: #cc980a;
+  box-shadow: 0 0 0 3px #ffcd3f30;
+}
+.producer .producer-compose textarea {
+  min-height: 64px;
+  padding: 10px 14px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.welcome .producer-compose textarea {
+  min-height: 98px;
+}
+.producer-compose button[type="submit"] {
+  background: #ffc93c;
+  color: #231e0f;
+  font-weight: 600;
+  border-radius: 10px;
+  min-height: 36px;
+  padding: 0 18px;
+}
+.producer-compose button[type="submit"]:not(:disabled):hover {
+  background: #ffba00;
+}
+.producer-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.producer button.producer-example {
+  align-self: center;
+  margin-top: 6px;
+  border-radius: 14px;
+  border: 1px solid #dfd8c6;
+  background: #fffdf783;
+  padding: 10px 14px;
+  color: #58451c;
+  font-size: 13px;
+}
+.producer .producer-example:hover,
+.producer-films a:hover {
+  background-color: #fff7d6;
+}
+.producer-films {
+  overflow-x: auto;
+  font-size: 13px;
+  color: var(--sub);
+}
+.welcome .producer-films {
+  margin-top: 24px;
+}
+.producer-films a {
+  flex-shrink: 0;
+  padding: 8px;
+  border-radius: 9px;
+}
+.producer-films a + a {
+  max-width: 210px;
+  background-color: #ffffffb8;
+  color: var(--ink);
+}
+.producer-films span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.producer-films small {
+  color: #836010;
+  white-space: nowrap;
+}
+.producer [role="alert"] {
+  padding: 9px;
+  color: #993221;
+  overflow-wrap: anywhere;
+}
+.producer [role="alert"] button {
+  text-decoration: underline;
+}
+@media (max-width: 740px) {
+  .ma-app:has(.producer) {
+    height: 100dvh;
+  }
+  .pr-shell:has(.producer) .pr-sidebar .pr-nav {
+    grid-template-columns: 1.35fr repeat(4, 1fr);
+    gap: 2px;
+  }
+  .pr-shell:has(.producer) .pr-sidebar .pr-nav button {
+    flex-direction: column;
+    height: 49px;
+    gap: 4px;
+    font-size: clamp(11px, 3.1vw, 13px);
+    padding: 0;
+  }
+  .producer {
+    padding: 10px 14px;
+    min-height: 0;
+  }
+  .producer-top {
+    gap: 8px;
+  }
+  .producer-top h1 {
+    font-size: 18px;
+  }
+  .producer-top label {
+    max-width: none;
+    flex: 1 1 48%;
+  }
+  .producer-stage.welcome {
+    padding: 14px 0;
+  }
+  .producer-mark {
+    width: 66px;
+    height: 58px;
+    border-radius: 18px;
+  }
+  .producer-mark .lucide:first-child {
+    width: 36px;
+    height: 36px;
+  }
+  .producer-intro p {
+    margin: 8px 4% 6px;
+    font-size: 14px;
+  }
+  .producer .producer-compose textarea {
+    min-height: 58px;
+  }
+  .welcome .producer-films {
+    margin-top: 8px;
+  }
+}

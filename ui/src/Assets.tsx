@@ -238,8 +238,8 @@ export function Assets({ api, session, logout, nav }: Props) {
             <strong title={session.owner}>{session.owner}</strong>
             <small>{writable ? "可编辑" : "只读"}</small>
           </div>
-          <button type="button" className="ma-icon" aria-label="退出登录" title="退出登录" onClick={logout}>
-            <LogOut />
+          <button type="button" className="ma-signout" onClick={logout}>
+            <LogOut aria-hidden="true" />退出登录
           </button>
         </div>
       </aside>
@@ -265,6 +265,11 @@ export function Assets({ api, session, logout, nav }: Props) {
             >
               <Plus />
               新建资产
+            </button>
+          )}
+          {!mobile && (
+            <button type="button" className="ma-mobile ma-signout" onClick={logout}>
+              退出登录
             </button>
           )}
         </header>

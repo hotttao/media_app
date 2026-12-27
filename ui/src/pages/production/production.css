@@ -24,9 +24,16 @@
 }
 .pr-user {
   margin-top: auto;
-  padding: 20px 12px 0;
+  padding: 16px 2px 0;
+  gap: 6px;
+  flex-wrap: nowrap;
   border-top: 1px solid #494639;
   font-size: 13px;
+}
+.pr-user > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .pr-user button {
   margin-left: auto;
@@ -303,8 +310,8 @@
   }
   .pr-sidebar .pr-user {
     position: absolute;
-    top: 24px;
-    right: 30px;
+    top: 19px;
+    right: 22px;
     padding: 2px;
     border: 0;
   }

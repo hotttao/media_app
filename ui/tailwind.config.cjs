@@ -1,0 +1,37 @@
+/** @type {import("tailwindcss").Config} */
+module.exports = {
+  content: ["./node_modules/@neutree-ai/ui-sdk/dist/**/*.js"],
+  important: ".producer",
+  corePlugins: { preflight: false },
+  plugins: [require("tailwindcss-animate")],
+  theme: {
+    extend: {
+      fontSize: { mini: ["11px", "15px"], tiny: ["12px", "16px"] },
+      colors: {
+        background: "#fffefa",
+        foreground: "#26221c",
+        primary: "#815300",
+        "primary-foreground": "#ffffff",
+        secondary: "#f3ecdd",
+        "secondary-foreground": "#483d26",
+        destructive: "#a03420",
+        "destructive-foreground": "#ffffff",
+        muted: "#f5f2e9",
+        "muted-foreground": "#706957",
+        accent: "#ffedb0",
+        "accent-foreground": "#432f04",
+        popover: "#ffffff",
+        "popover-foreground": "#231f1b",
+        card: "#fffefa",
+        "card-foreground": "#231f1b",
+        border: "#ded8c9",
+        "border-subtle": "#e8e2d9",
+        input: "#e6e0cd",
+        ring: "#a46608",
+        info: "#3566ae",
+        success: "#34794a",
+        warning: "#b17800",
+      },
+    },
+  },
+};
