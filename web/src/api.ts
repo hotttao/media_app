@@ -21,8 +21,11 @@ export class Catalog {
   close() {
     this.aborted.abort();
   }
-  async session(method = "GET", token?: string): Promise<Session> {
-    return this.request("/session", method, token ? { token } : undefined);
+  async session(
+    method = "GET",
+    credentials?: { token: string } | { username: string; password: string },
+  ): Promise<Session> {
+    return this.request("/session", method, credentials);
   }
   async app<T>(path: string, method = "GET", payload?: object): Promise<T> {
     return this.request(`/app${path}`, method, payload);
@@ -31,7 +34,10 @@ export class Catalog {
     const response = await fetch(this.base + path, {
       method,
       credentials: "same-origin",
-      headers: { Accept: "application/json", ...(payload ? { "Content-Type": "application/json" } : {}) },
+      headers: {
+        Accept: "application/json",
+        ...(payload ? { "Content-Type": "application/json" } : {}),
+      },
       signal: this.aborted.signal,
       body: payload ? JSON.stringify(payload) : undefined,
     });
@@ -55,7 +61,11 @@ export class Catalog {
     const key = write ? (this.retries.get(signature) ?? crypto.randomUUID()) : undefined;
     if (key) this.retries.set(signature, key);
     try {
-      const row = await this.request("/catalog", "POST", { name, input, request_key: key });
+      const row = await this.request("/catalog", "POST", {
+        name,
+        input,
+        request_key: key,
+      });
       if (!row || !("data" in row)) throw new RequestError("bad_response");
       this.retries.delete(signature);
       return row.data;
@@ -72,7 +82,11 @@ export class Catalog {
     const all: T[] = [];
     let after: string | undefined;
     do {
-      const page: Page<T> = await this.call(name, { ...extra, limit: 50, after });
+      const page: Page<T> = await this.call(name, {
+        ...extra,
+        limit: 50,
+        after,
+      });
       all.push(...page.items);
       if (page.next_after && after === page.next_after) throw new RequestError("bad_response");
       after = page.next_after;

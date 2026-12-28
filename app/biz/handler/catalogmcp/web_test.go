@@ -13,6 +13,7 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
+	"golang.org/x/crypto/bcrypt"
 
 	"media_app/app/biz/shared/catalog"
 )
@@ -42,8 +43,8 @@ func (e *webExecutor) Run(ctx context.Context, t catalog.Tool, owner, key string
 func testWeb(t *testing.T, site bool) (*server.Hertz, *webExecutor) {
 	t.Helper()
 	creds := auth{
-		sha256.Sum256([]byte(editorToken)): {owner: "alpha"},
-		sha256.Sum256([]byte(viewerToken)): {owner: "beta", readOnly: true},
+		sha256.Sum256([]byte(editorToken)): {principal: principal{owner: "alpha"}},
+		sha256.Sum256([]byte(viewerToken)): {principal: principal{owner: "beta", readOnly: true}},
 	}
 	var dist string
 	if site {
@@ -207,5 +208,49 @@ func TestWebExpiryAndRotation(t *testing.T) {
 	now = now.Add(sessionLifetime)
 	if _, ok := s.lookup([]byte(id), false); ok {
 		t.Fatal("expired session accepted")
+	}
+}
+
+func TestPasswordSession(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(" secret "), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "auth.json")
+	rows := []map[string]any{
+		{"owner": "tao", "read_only": false, "token": editorToken},
+		{"owner": "tao", "read_only": true, "token": viewerToken, "password_hash": string(hash)},
+	}
+	write := func() {
+		raw, err := json.Marshal(rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write()
+	creds, err := LoadCredentials(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := server.New()
+	api := webAPI{credentials: creds, sessions: newWebSessions()}
+	h.Any("/api/session", api.session)
+	login := func(status int, body string) *ut.ResponseRecorder {
+		return requestWeb(t, h, status, "POST", "/api/session", body, jsonType, origin)
+	}
+	login(401, `{"username":"tao","password":"secret"}`)
+	login(401, `{"username":"other","password":" secret "}`)
+	login(400, `{"username":"tao","password":" secret ","token":"x"}`)
+	r := login(200, `{"username":"tao","password":" secret "}`)
+	if !strings.Contains(r.Body.String(), `"read_only":true`) || !strings.Contains(r.Body.String(), `"owner":"tao"`) || r.Header().Get("Set-Cookie") == "" {
+		t.Fatal("wrong session")
+	}
+	rows[0]["password_hash"] = string(hash)
+	write()
+	if _, err := LoadCredentials(path); err == nil {
+		t.Fatal("accepted conflicting password roles")
 	}
 }

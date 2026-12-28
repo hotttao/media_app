@@ -8,13 +8,19 @@ import (
 	"net/http"
 	"os"
 	"strings"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type principal struct {
 	owner    string
 	readOnly bool
 }
-type auth map[[32]byte]principal
+type credential struct {
+	principal
+	passwordHash string
+}
+type auth map[[32]byte]credential
 
 var errAuth = errors.New("invalid catalog credentials")
 
@@ -31,9 +37,10 @@ func LoadCredentials(path string) (auth, error) {
 		return nil, errAuth
 	}
 	var rows []struct {
-		Token    string `json:"token"`
-		Owner    string `json:"owner"`
-		ReadOnly *bool  `json:"read_only"`
+		PasswordHash string `json:"password_hash"`
+		Token        string `json:"token"`
+		Owner        string `json:"owner"`
+		ReadOnly     *bool  `json:"read_only"`
 	}
 	dec := json.NewDecoder(f)
 	dec.DisallowUnknownFields()
@@ -41,6 +48,7 @@ func LoadCredentials(path string) (auth, error) {
 		return nil, errAuth
 	}
 	result := auth{}
+	accounts := map[string]bool{}
 	for _, r := range rows {
 		if len(r.Token) < 32 || len(r.Token) > 512 || strings.ContainsAny(r.Token, " \t\r\n") || r.ReadOnly == nil || strings.TrimSpace(r.Owner) != r.Owner || r.Owner == "" || len(r.Owner) > 128 || strings.ContainsAny(r.Owner, "\x00\n\r") {
 			return nil, errAuth
@@ -49,9 +57,36 @@ func LoadCredentials(path string) (auth, error) {
 		if _, duplicate := result[key]; duplicate {
 			return nil, errAuth
 		}
-		result[key] = principal{r.Owner, *r.ReadOnly}
+		if r.PasswordHash != "" {
+			cost, err := bcrypt.Cost([]byte(r.PasswordHash))
+			if err != nil || cost < bcrypt.DefaultCost || cost > 14 || len(r.PasswordHash) != 60 || accounts[r.Owner] {
+				return nil, errAuth
+			}
+			accounts[r.Owner] = true
+		}
+		result[key] = credential{principal{r.Owner, *r.ReadOnly}, r.PasswordHash}
 	}
 	return result, nil
+}
+
+func (a auth) token(token string) (principal, bool) {
+	entry, ok := a[sha256.Sum256([]byte(token))]
+	return entry.principal, ok
+}
+
+func (a auth) password(username, password string) (principal, bool) {
+	if len(password) == 0 || len(password) > 72 {
+		return principal{}, false
+	}
+	for _, entry := range a {
+		if entry.owner == username && entry.passwordHash != "" {
+			if bcrypt.CompareHashAndPassword([]byte(entry.passwordHash), []byte(password)) == nil {
+				return entry.principal, true
+			}
+			break
+		}
+	}
+	return principal{}, false
 }
 
 func (a auth) caller(h http.Header, servers ...*OAuth) (principal, bool) {
@@ -63,7 +98,7 @@ func (a auth) caller(h http.Header, servers ...*OAuth) (principal, bool) {
 	if !ok || !strings.EqualFold(scheme, "Bearer") {
 		return principal{}, false
 	}
-	p, ok := a[sha256.Sum256([]byte(token))]
+	p, ok := a.token(token)
 	if !ok && len(servers) == 1 {
 		return servers[0].bearer(token)
 	}

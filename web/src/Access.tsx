@@ -1,13 +1,16 @@
-import { ArrowRight, Clapperboard, Image, KeyRound, Tag, Users } from "lucide-react";
+import { ArrowRight, Clapperboard, Image, KeyRound, Tag, User, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Catalog, type Session } from "./api";
 import "./access.css";
 
 export function Access({
   children,
-}: { children: (api: Catalog, session: Session, logout: () => Promise<void>) => React.ReactNode }) {
+}: {
+  children: (api: Catalog, session: Session, logout: () => Promise<void>) => React.ReactNode;
+}) {
   const [user, setUser] = useState<Session | null>();
   const [error, setError] = useState("");
+  const [useToken, setUseToken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [client] = useState(() => new Catalog(() => setUser(null)));
   const channel = useRef<BroadcastChannel | null>(null);
@@ -86,16 +89,25 @@ export function Access({
             e.preventDefault();
             if (busy) return;
             const form = e.currentTarget;
-            const token = String(new FormData(form).get("access") ?? "").trim();
+            const data = new FormData(form);
+            const credentials = useToken
+              ? { token: String(data.get("access") ?? "").trim() }
+              : {
+                  username: String(data.get("username") ?? "").trim(),
+                  password: String(data.get("password") ?? ""),
+                };
             setBusy(true);
             setError("");
             try {
-              setUser(await client.session("POST", token));
+              setUser(await client.session("POST", credentials));
               form.reset();
+              setUseToken(false);
             } catch (e) {
               setError(
                 e instanceof Error && e.message === "unauthorized"
-                  ? "令牌无效或已撤销，请重新输入。"
+                  ? useToken
+                    ? "令牌无效或已撤销，请重新输入。"
+                    : "用户名或密码错误。"
                   : "连接失败，请检查服务状态。",
               );
             } finally {
@@ -108,14 +120,45 @@ export function Access({
             Media App
           </div>
           <h1>{"登录 Media App"}</h1>
-          <p>{"使用本服务签发的访问令牌登录。"}</p>
-          <label>
-            {"访问令牌"}
-            <span>
-              <KeyRound size={17} />
-              <input type="password" required name="access" autoComplete="off" placeholder={"粘贴访问令牌"} />
-            </span>
-          </label>
+          <p>{useToken ? "使用本服务签发的访问令牌登录。" : "使用 Media App 账号登录。"}</p>
+          {useToken ? (
+            <label>
+              {"访问令牌"}
+              <span>
+                <KeyRound size={17} />
+                <input
+                  type="password"
+                  required
+                  name="access"
+                  autoComplete="off"
+                  placeholder={"粘贴访问令牌"}
+                />
+              </span>
+            </label>
+          ) : (
+            <>
+              <label>
+                用户名
+                <span>
+                  <User size={17} />
+                  <input name="username" autoComplete="username" defaultValue="tao" required />
+                </span>
+              </label>
+              <label>
+                密码
+                <span>
+                  <KeyRound size={17} />
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                    placeholder="输入密码"
+                    required
+                  />
+                </span>
+              </label>
+            </>
+          )}
           {error && (
             <div role="alert">
               <small>{error}</small>
@@ -123,6 +166,17 @@ export function Access({
           )}
           <button type="submit" disabled={busy}>
             {busy ? "连接中…" : "登录"} <ArrowRight size={18} />
+          </button>
+          <button
+            className="ma-switch"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setError("");
+              setUseToken(!useToken);
+            }}
+          >
+            {useToken ? "使用账号密码登录" : "使用访问令牌登录"}
           </button>
         </form>
       </div>

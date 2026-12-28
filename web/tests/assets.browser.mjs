@@ -68,6 +68,7 @@ try {
     await ready();
   };
   const login = async (token) => {
+    await click("使用访问令牌登录");
     await label("访问令牌").fill(token);
     await click("登录");
     await button("无糖汽水").waitFor();

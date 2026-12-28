@@ -90,11 +90,21 @@ func (a *webAPI) session(_ context.Context, c *app.RequestContext) {
 		return
 	}
 	var body map[string]string
-	if json.Unmarshal(c.Request.Body(), &body) != nil || len(body) != 1 || body["token"] == "" {
+	if json.Unmarshal(c.Request.Body(), &body) != nil {
 		webError(c, 400, "invalid_input")
 		return
 	}
-	p, ok := a.credentials[sha256.Sum256([]byte(body["token"]))]
+	var p principal
+	switch {
+	case len(body) == 1 && body["token"] != "":
+		p, ok = a.credentials.token(body["token"])
+	case len(body) == 2 && body["username"] != "" && body["password"] != "":
+		p, ok = a.credentials.password(body["username"], body["password"])
+	default:
+		webError(c, 400, "invalid_input")
+		return
+	}
+
 	if !ok {
 		webError(c, 401, "unauthorized")
 		return

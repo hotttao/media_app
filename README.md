@@ -23,12 +23,14 @@
 
 ## 制片 Agent 与独立站
 
-登录后默认打开[制片 Agent](http://127.0.0.1:18094/#agent)。按[部署说明](deploy/0001_platform/README.md)配置 `CATALOG_PLATFORM_FILE`，先发布服务目录、角色提示词与 AppSpec，再用编辑令牌登录。用户可直接输入简报、跟进同一对话，在近期短片中打开可回读的草稿。聊天不会替用户批准制作。只读账号不能进入私人会话。未配置平台时，站点提示缺少连接，业务页面仍可独立使用。
+登录后默认打开[制片 Agent](http://127.0.0.1:18094/#agent)。按[部署说明](deploy/0001_platform/README.md)配置 `CATALOG_PLATFORM_FILE`，先发布服务目录、角色提示词与 AppSpec，再用编辑账号登录。用户可直接输入简报、跟进同一对话，在近期短片中打开可回读的草稿。聊天不会替用户批准制作。只读账号不能进入私人会话。未配置平台时，站点提示缺少连接，业务页面仍可独立使用。
 
 ```sh
 (cd web && npm ci && npm run build)
 go -C app run . -migrate -web ../web/dist
 ```
+
+登录页默认填写 `tao`。在仓库外的 `CATALOG_AUTH_FILE` 中，给 `owner` 为 `tao` 的编辑令牌记录增加 `password_hash`（bcrypt，成本 10–14，密码最多 72 字节），文件权限设为 0600，重启后生效。每个 owner 仅允许一条记录设置密码，登录继承该条记录的只读权限。未配置密码时可选「使用访问令牌登录」。不提供通用默认密码。平台用户由服务端映射决定，本机注册的应用 ID 为 `media-agent`，对应托管用户 `media-agent:tao`。
 
 使用本应用自己的数据库和访问令牌。按[前端说明](web/README.md)可单独开发与测试页面。打开 [资产库](http://127.0.0.1:18094/#assets) 即可创建范围、查找资产、查看和修改资料。配置 `CATALOG_WORKFLOW_FILE` 后，编辑器会通过服务端 MCP 读取工作流声明，保存前核实声明可读性。配置方法见[两服务连接](docs/spec/0002_media_app/0001_assets.md#两服务连接)。[制片与人物研究](docs/spec/0002_media_app/0002_production.md)需要此连接。应用不直接访问工作流数据库。
 

@@ -169,6 +169,16 @@
   padding: 13px;
   cursor: pointer;
 }
+.ma-login label + label {
+  margin-top: 18px;
+}
+.ma-login .ma-switch {
+  background: transparent;
+  margin-top: 4px;
+  color: #555;
+  font-weight: 400;
+  font-size: 14px;
+}
 .ma-login small {
   color: #b22734;
 }

@@ -38,8 +38,8 @@ func TestOAuthConfiguration(t *testing.T) {
 func TestOAuthRoundTrip(t *testing.T) {
 	const callback = "https://platform.test/api/mcp-oauth/callback"
 	auth := auth{
-		sha256.Sum256([]byte(editorToken)): {owner: "alpha"},
-		sha256.Sum256([]byte(viewerToken)): {owner: "beta", readOnly: true},
+		sha256.Sum256([]byte(editorToken)): {principal: principal{owner: "alpha"}},
+		sha256.Sum256([]byte(viewerToken)): {principal: principal{owner: "beta", readOnly: true}},
 	}
 	o, err := NewOAuth("http://"+address, callback, auth)
 	if err != nil {
