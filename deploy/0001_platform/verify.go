@@ -5,10 +5,14 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"media_infra/control_plane/biz/domain/application"
 	"media_infra/control_plane/biz/domain/servicespec"
@@ -20,6 +24,22 @@ func read(path string) []byte {
 		log.Fatal(err)
 	}
 	return b
+}
+
+// The publisher appends /mcp to a canonical origin. Reject aliases such as
+// explicit default ports that would disguise a shared origin in the samples.
+func sampleOrigin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || u.User != nil ||
+		(u.Scheme != "http" && u.Scheme != "https") ||
+		(u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443") {
+		log.Fatal("expected a canonical MCP origin")
+	}
+	origin := u.Scheme + "://" + strings.ToLower(u.Host)
+	if raw != origin+"/mcp" {
+		log.Fatal("expected a canonical MCP endpoint ending in /mcp")
+	}
+	return origin
 }
 
 func main() {
@@ -36,17 +56,29 @@ func main() {
 		len(app.Headers)+len(workflow.Headers) > 0 {
 		log.Fatal("only media-app may identify callers, static MCP headers are forbidden")
 	}
-	services := map[string]string{"media-app": filepath.Join(dir, "0001_service.yaml")}
-	if len(os.Args) == 3 {
-		services["media-workflow"] = os.Args[2]
+	var platform struct {
+		ClientID string `json:"client_id"`
 	}
-	for id, path := range services {
-		svc, err := servicespec.Parse(read(path))
+	if json.Unmarshal(read(filepath.Join(dir, "0003_platform.example.json")), &platform) != nil || platform.ClientID == "" {
+		log.Fatal("missing application ID in platform example")
+	}
+	var private []map[string]string
+	want := map[string]string{"client_id": platform.ClientID, "server": "media-app", "url": app.URL}
+	if json.Unmarshal(read(filepath.Join(dir, "0001_private_mcp.example.json")), &private) != nil ||
+		len(private) != 1 || !maps.Equal(private[0], want) {
+		log.Fatal("private MCP example must match the registered app and its AppSpec endpoint")
+	}
+	if sampleOrigin(app.URL) == sampleOrigin(workflow.URL) {
+		log.Fatal("private MCP must have its own origin")
+	}
+	fmt.Println("private", platform.ClientID, want["server"], app.URL)
+	if len(os.Args) == 3 {
+		svc, err := servicespec.Parse(read(os.Args[2]))
 		if err != nil {
-			log.Fatalf("%s: %v", path, err)
+			log.Fatalf("%s: %v", os.Args[2], err)
 		}
-		if id != svc.ID || spec.Spec.Servers[id].URL != svc.URL {
-			log.Fatalf("unmatched MCP URL for %s", svc.ID)
+		if svc.ID != "media-workflow" || workflow.URL != svc.URL {
+			log.Fatal("public Workflow ServiceSpec must match the AppSpec binding")
 		}
 		fmt.Println("catalog", svc.ID, svc.URL)
 	}

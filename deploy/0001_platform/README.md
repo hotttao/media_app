@@ -37,7 +37,16 @@
    }
    ```
 
-2. 服务提供者将[目录样例](0001_service.yaml)中的地址改为对平台网关可达的真实 `/mcp`。按[服务目录发布](../../../media_infra/docs/interface/service_spec.md)用专属注册令牌提交，核对 `GET /api/mcp-catalog` 的 ID 和完整 URL。服务目录没有预览模式，下面的应用发布工具不会提交目录。AppSpec 中仅有地址仍不足以挂载工具。控制面按目录中的服务 ID、来源和路径匹配成功后才生成运行时代理地址。若先建了工作区，补发目录后需要重新加载 Agent 配置。内网或 HTTP 联调时，将规范化的完整来源加入网关的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。容器内的回环地址指向容器自身。
+2. 平台管理员在 Infra 的 `identity` 和 `control_plane` 启动环境中设置相同的 `PRIVATE_APP_MCPS` JSON 数组，格式见[私有 MCP 样例](0001_private_mcp.example.json)。应用侧只发布 [AppSpec](0002_app.yaml)，由角色的 `mcp` 绑定私有工具。不要将 `media-app` 作为 ServiceSpec 发布到公共目录。
+
+   ```sh
+   export PRIVATE_APP_MCPS='[{"client_id":"media-app","server":"media-app","url":"https://media.example.com/mcp"}]'
+   ```
+
+   - `client_id` 对应[平台连接样例](0003_platform.example.json)里的应用 ID。示例为 `media-app`，本机已注册的应用 ID 为 `media-agent`。部署时使用实际 ID，`server` 始终匹配 AppSpec 的 `media-app`。
+   - `url` 必须与发布后的 `MEDIA_APP_ORIGIN/mcp` 完全一致。该应用独占整个来源，包括协议、主机名和端口。Workflow 使用独立来源。私有端点通过平台签名认证，用户无需连接 OAuth。
+   - 内网或 HTTP 联调时，另将规范化的完整来源加入 Agent Gateway 的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。不要为此扩大 OAuth 探测的内网名单。容器内的回环地址指向容器自身。
+
 3. 配置 `CATALOG_PLATFORM_FILE` 后，App 后端用上面同一份 owner 和 external_id 映射，通过 [Infra SDK](../../../media_infra/pkg/server-sdk/saas.go) 换取托管用户令牌并请求 `POST /_saas/media-workflow/catalog`。首次管理资产可早于第一次对话。此模式不读取 `CATALOG_WORKFLOW_FILE`，授权失败也不会回退直连。未配置平台连接时，独立模式仍可用静态配置。
 4. Workflow 提供者经 [ServiceSpec](../../../media_infra/docs/interface/service_spec.md) 独立登记。管理员为对应 App 的 `client_id` 批准实际 API 命令，给 Agent 单独批准查询操作，制片建稿另行审批。工作区当前所有者是同一个托管账号时，Agent 与 App 访问同一份 Workflow 资源。Infra Web 面板按当前 Infra 登录用户授权，Media App 面板始终使用产品会话映射的托管用户。
 
@@ -54,11 +63,12 @@
 
 ## 离线校验
 
-在 `media_app` 根目录运行，旁边需要 `media_infra` 仓库。校验程序用控制面的实际解析器、占位模型和模拟的 Prompt 第 1 版解析八个角色。如需核对独立 Workflow 地址，在第一条 go 命令末尾追加对应 ServiceSpec 的绝对路径。发布测试只使用本机临时 HTTP 服务。
+在 `media_app` 根目录运行。校验程序比对私有 MCP 示例、平台连接示例和 AppSpec 的应用 ID、服务名、完整地址，再用控制面的实际解析器、占位模型和模拟的 Prompt 第 1 版解析八个角色。下面的命令同时核对 Workflow 公共 ServiceSpec。仅检出 `media_app` 与 `media_infra` 时，可省略 `verify.go` 的最后一个 Workflow 文件参数。发布测试只使用本机临时 HTTP 服务。
 
 ```sh
 export SAMPLE_DIR="$PWD/deploy/0001_platform"
-GOPROXY=off go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/verify.go" "$SAMPLE_DIR"
+GOPROXY=off go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/verify.go" "$SAMPLE_DIR" \
+  "$PWD/../media_workflow/deploy/0001_platform/0001_service.yaml"
 GOPROXY=off go -C ../media_infra/control_plane test -mod=readonly "$SAMPLE_DIR/publish.go" "$SAMPLE_DIR/publish_test.go"
 ```
 
@@ -86,6 +96,7 @@ go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/publish.go" --
 
 ## 验收
 
+- 发布 Workflow 后，确认 `GET /api/mcp-catalog` 中存在 `media-workflow`，无 `media-app`。重新加载已绑定的托管工作区，使用 `tools/list` 和 `list_assets` 验证签名通路。普通工作区手填同址不能获得应用私有工具权限。
 - 仅登录产品测试账号。先创建一张 Workflow 草稿，让制片读取该 `workflow_id`。再要求获准的制片新建工作流，打开对话卡，修改并保存。制片应读回相同 ID 的最新修订。以下短片方案验收使用 `project_id`，与工作流草稿分开。
 
 - 登录有主图的用户，要求制片核对商品并创建两镜草稿。核对返回的项目 ID、修订和主图，确认没有新 Job。MCP 的 `arguments.items` 每批 1 至 16 项，每项含 `input`。草稿写入还需稳定的 `request_key`。超时后先核对项目，相同请求才复用原键。

@@ -1,0 +1,7 @@
+[
+  {
+    "client_id": "media-app",
+    "server": "media-app",
+    "url": "https://media.example.com/mcp"
+  }
+]

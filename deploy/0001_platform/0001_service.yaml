@@ -1,7 +1,0 @@
-apiVersion: nap.service/v1
-id: media-app
-label: Media Agent
-description: 管理授权资产、制片审批、成片追溯和人物研究样本
-group: Tools
-mcp:
-  url: https://media.example.com/mcp
