@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@media-infra/panel-sdk": "file:vendor/media-infra-panel-sdk-0.1.0.tgz",
     "@neutree-ai/ui-sdk": "0.4.0",
     "i18next": "25.10.10",
     "lucide-react": "0.542.0",

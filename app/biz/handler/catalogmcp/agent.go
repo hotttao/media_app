@@ -16,6 +16,10 @@ import (
 // Agent access is restricted to the signed-in product session. A credential
 // issued for the MCP endpoint does not grant access to the user's private chat.
 func (a *webAPI) agentUser(c *app.RequestContext) (principal, bool) {
+	return a.productUser(c, "unauthorized")
+}
+
+func (a *webAPI) productUser(c *app.RequestContext, expired string) (principal, bool) {
 	key, ok := webOrigin(c, !c.IsGet())
 	if !ok {
 		return principal{}, false
@@ -25,7 +29,7 @@ func (a *webAPI) agentUser(c *app.RequestContext) (principal, bool) {
 			return p, true
 		}
 	}
-	webError(c, 401, "unauthorized")
+	webError(c, 401, expired)
 	return principal{}, false
 }
 

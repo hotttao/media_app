@@ -4,6 +4,7 @@ export class RequestError extends Error {
   constructor(
     publicCode: string,
     readonly details?: unknown,
+    readonly status?: number,
   ) {
     super(publicCode);
   }
@@ -27,10 +28,11 @@ export class Catalog {
   ): Promise<Session> {
     return this.request("/session", method, credentials);
   }
-  async app<T>(path: string, method = "GET", payload?: object): Promise<T> {
-    return this.request(`/app${path}`, method, payload);
+  async app<T>(path: string, method = "GET", payload?: object, signal?: AbortSignal): Promise<T> {
+    return this.request(`/app${path}`, method, payload, signal);
   }
-  private async request(path: string, method: string, payload?: unknown) {
+  private async request(path: string, method: string, payload?: unknown, cancel?: AbortSignal) {
+    const signal = cancel ? AbortSignal.any([this.aborted.signal, cancel]) : this.aborted.signal;
     const response = await fetch(this.base + path, {
       method,
       credentials: "same-origin",
@@ -38,15 +40,19 @@ export class Catalog {
         Accept: "application/json",
         ...(payload ? { "Content-Type": "application/json" } : {}),
       },
-      signal: this.aborted.signal,
+      signal,
+      cache: "no-store",
+      redirect: "error",
       body: payload ? JSON.stringify(payload) : undefined,
     });
+    signal.throwIfAborted();
     if (response.status === 401 || (path === "/session" && method !== "GET")) this.retries.clear();
     if (response.status === 204) return;
     if (response.status === 401) this.expired();
     const item = await response.json().catch(() => ({ code: "bad_response" }));
+    signal.throwIfAborted();
     if (!response.ok || item?.code)
-      throw new RequestError(item?.code || item?.error || "request_failed", item?.details);
+      throw new RequestError(item?.code || item?.error || "request_failed", item?.details, response.status);
     return item;
   }
   async call<T>(name: string, input: object = {}, write = false): Promise<T> {

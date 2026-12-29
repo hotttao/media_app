@@ -54,7 +54,7 @@ func main() {
 	for id, agent := range spec.Spec.Agents {
 		_, local := agent.MCP["media-app"]
 		_, remote := agent.MCP["media-workflow"]
-		if !local || remote != (id == "visual" || id == "editor" || id == "closeup") {
+		if !local || remote != (id == "producer" || id == "visual" || id == "editor" || id == "closeup") {
 			log.Fatalf("unexpected MCP bindings for %s", id)
 		}
 		if agent.Prompt == nil || *agent.Prompt != "media-"+id {

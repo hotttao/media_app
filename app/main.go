@@ -84,7 +84,7 @@ func run(addr, dir, web string, migrate bool) error {
 		return errors.New("catalog schema is unavailable, check dedicated database and -migrate")
 	}
 	executor := catalogrun.Runner{Tx: dal.NewTxRunner(db), Receipts: receipts.New(db)}
-	remote, err := definitions.Load(os.Getenv("CATALOG_WORKFLOW_FILE"))
+	remote, err := workflowClient(agents, os.Getenv("CATALOG_WORKFLOW_FILE"))
 	if err != nil {
 		return errors.New("invalid workflow connection configuration")
 	}
@@ -130,4 +130,13 @@ func run(addr, dir, web string, migrate bool) error {
 	assets.StartReconciliation(ctx, assetrepo.New(db), remote)
 	h.Spin()
 	return nil
+}
+
+// Select once at startup. With a managed connection, never read or fall
+// back to any standalone Workflow credentials, even for an unmapped owner.
+func workflowClient(agents *platform.Connection, standalone string) (*definitions.Client, error) {
+	if agents != nil {
+		return definitions.Managed(agents.WorkflowCatalog), nil
+	}
+	return definitions.Load(standalone)
 }

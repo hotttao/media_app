@@ -60,8 +60,6 @@ func (c *Client) Verify(ctx context.Context, owner, id string) error {
 	return nil
 }
 
-// One SDK session per operation keeps credentials and session state isolated.
-// The underlying HTTP connection pool remains shared.
 func (c *Client) call(ctx context.Context, owner, tool string, input, out any) error {
 	return c.Call(ctx, owner, tool, input, "", out)
 }
@@ -72,24 +70,29 @@ func (c *Client) Call(ctx context.Context, owner, tool string, input any, reques
 	if c == nil {
 		return catalog.Fail("workflow_unconfigured", nil)
 	}
-	if c.tokens[owner] == "" {
-		return catalog.Fail("workflow_unauthorized", nil)
-	}
-	auth := &transport{token: c.tokens[owner]}
 	timeout := 8 * time.Second
 	if tool == "assemble_clip" {
 		timeout = 20 * time.Second
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	limit := int64(4 << 20)
 	if tool == "get_resource" {
-		auth.large = true
+		limit = 12 << 20
 	}
+	if c.managed != nil {
+		return c.callManaged(ctx, owner, tool, input, requestKey, limit, out)
+	}
+	if c.tokens[owner] == "" {
+		return catalog.Fail("workflow_unauthorized", nil)
+	}
+	// Standalone mode has one SDK session per operation, isolating credentials.
+	auth := &transport{token: c.tokens[owner], limit: limit}
 	httpClient := &http.Client{
 		Timeout:       timeout,
 		Transport:     auth,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	client := mcp.NewClient(&mcp.Implementation{Name: "media_app", Version: "1"}, nil)
 	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
 		Endpoint: c.endpoint, HTTPClient: httpClient, DisableStandaloneSSE: true, MaxRetries: -1,
@@ -110,23 +113,28 @@ func (c *Client) Call(ctx context.Context, owner, tool string, input any, reques
 	}
 	raw, err := json.Marshal(result.StructuredContent)
 	var batch struct {
-		Results []struct {
-			Code string          `json:"code"`
-			Data json.RawMessage `json:"data"`
-		} `json:"results"`
+		Results []workflowResult `json:"results"`
 	}
 	if err != nil || json.Unmarshal(raw, &batch) != nil || len(batch.Results) != 1 {
 		return auth.failure()
 	}
-	row := batch.Results[0]
+	return batch.Results[0].decode(out, result.IsError)
+}
+
+type workflowResult struct {
+	Code string          `json:"code"`
+	Data json.RawMessage `json:"data"`
+}
+
+func (row workflowResult) decode(out any, failed bool) error {
 	switch row.Code {
 	case "not_found", "invalid_input", "revision_conflict", "request_conflict", "definition_conflict", "not_published", "invalid_graph", "not_ready", "resource_unavailable", "job_not_cancellable":
 		return catalog.Fail(row.Code, nil)
 	case "forbidden", "unauthorized":
 		return catalog.Fail("workflow_unauthorized", nil)
 	}
-	if result.IsError || row.Code != "" || json.Unmarshal(row.Data, out) != nil {
-		return auth.failure()
+	if failed || row.Code != "" || string(row.Data) == "null" || json.Unmarshal(row.Data, out) != nil {
+		return catalog.Fail("workflow_unavailable", nil)
 	}
 	return nil
 }
@@ -134,7 +142,7 @@ func (c *Client) Call(ctx context.Context, owner, tool string, input any, reques
 type transport struct {
 	token  string
 	denied atomic.Bool
-	large  bool
+	limit  int64
 }
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -147,12 +155,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		t.denied.Store(true)
 	}
-	// A 1 MiB resource appears twice in the MCP response (text and data).
-	limit := int64(4 << 20)
-	if t.large {
-		limit = 12 << 20
-	}
-	resp.Body = http.MaxBytesReader(nil, resp.Body, limit)
+	resp.Body = http.MaxBytesReader(nil, resp.Body, t.limit)
 	return resp, nil
 }
 

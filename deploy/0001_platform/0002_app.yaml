@@ -1,4 +1,4 @@
-# Full template. Use publish.go to omit Workflow unless read-only OAuth is already granted.
+# Full template. Only bind Workflow after Infra approves the corresponding operations.
 apiVersion: nap.app/v1
 mcp_servers:
   media-app:
@@ -12,7 +12,7 @@ agents:
     model: { provider: main-provider, name: main-model }
     prompt: media-producer
     calls: [writer, director, visual, librarian, editor, closeup, researcher]
-    mcp: { media-app: {} }
+    mcp: { media-app: {}, media-workflow: {} }
   writer:
     runtime: { agent_type: codex }
     model: { provider: main-provider, name: main-model }

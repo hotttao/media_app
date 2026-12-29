@@ -77,7 +77,8 @@ type release struct {
 	prompts map[string][]byte
 }
 
-func render(dir string, workflow bool) (release, error) {
+func render(dir string, readers, producer bool) (release, error) {
+	workflow := readers || producer
 	var out release
 	app := os.Getenv("MEDIA_APP_ORIGIN")
 	remote := os.Getenv("MEDIA_WORKFLOW_ORIGIN")
@@ -89,7 +90,7 @@ func render(dir string, workflow bool) (release, error) {
 		return out, errors.New("set MEDIA_APP_ORIGIN, MEDIA_PROVIDER and MEDIA_MODEL; HTTP requires an exact MCP_PROXY_PRIVATE_ORIGINS entry")
 	}
 	if workflow && (!mcpOrigin(remote) || app == remote) {
-		return out, errors.New("set a separate MEDIA_WORKFLOW_ORIGIN with existing read-only OAuth grants")
+		return out, errors.New("set a separate MEDIA_WORKFLOW_ORIGIN matching the registered internal service")
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "0002_app.yaml"))
 	if err != nil {
@@ -129,7 +130,7 @@ func render(dir string, workflow bool) (release, error) {
 		if _, ok := a.MCP["media-app"]; !ok {
 			return out, fmt.Errorf("missing media-app binding for %s", name)
 		}
-		if !workflow {
+		if (name == "producer" && !producer) || (name != "producer" && !readers) {
 			delete(agent["mcp"].(map[string]any), "media-workflow")
 		}
 	}
@@ -202,7 +203,8 @@ func (d deployment) publish(r release, apply bool) error {
 
 func main() {
 	apply := flag.Bool("apply", false, "publish prompts, preview and apply the complete AppSpec")
-	workflow := flag.Bool("workflow-read-only", false, "include Workflow only with existing read-only OAuth grants")
+	workflow := flag.Bool("workflow-read-only", false, "bind the registered Workflow MCP to selected roles under Infra read-only grants")
+	producer := flag.Bool("workflow-producer", false, "bind producer to the registered Workflow MCP (operations require independent Infra approval)")
 	flag.Parse()
 	if flag.NArg() != 1 {
 		log.Fatal("expected the platform sample directory")
@@ -211,7 +213,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	r, err := render(flag.Arg(0), *workflow)
+	r, err := render(flag.Arg(0), *workflow, *producer)
 	if err != nil {
 		log.Fatal(err)
 	}

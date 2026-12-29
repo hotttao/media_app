@@ -1,0 +1,814 @@
+# Generated with protoc-gen-openapi
+# https://github.com/google/gnostic/tree/master/cmd/protoc-gen-openapi
+
+openapi: 3.0.3
+info:
+    title: ServicePanelService API
+    description: |-
+        Same-origin product session required. Writes require Origin and a stable
+         request_key. Failures use Failure and HTTP 400/401/403/404/409/502/503.
+         A bundle is raw application/javascript. JSON revisions are safe integers.
+         Empty node/input/path arrays are meaningful and must not be omitted.
+    version: 0.0.1
+paths:
+    /api/app/service-panels/{service}:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ResolvePanel
+            parameters:
+                - name: service
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Panel'
+    /api/app/service-panels/{service}/bundle.js:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_GetPanelBundle
+            parameters:
+                - name: service
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: sha256
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/javascript:
+                            schema:
+                                type: string
+                                format: binary
+    /api/app/workflow-capabilities:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListCapabilities
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CapabilityPage'
+    /api/app/workflow-definitions:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListDefinitions
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DefinitionPage'
+    /api/app/workflow-definitions/{id}:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_DescribeDefinition
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Description'
+    /api/app/workflow-jobs:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListJobs
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/JobPage'
+    /api/app/workflow-jobs/{id}:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_GetJob
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Job'
+    /api/app/workflow-releases:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListReleases
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReleasePage'
+    /api/app/workflow-releases/{id}:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_GetRelease
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Version'
+    /api/app/workflow-resources:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListResources
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ResourcePage'
+    /api/app/workflow-resources/{id}:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_GetResource
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Resource'
+    /api/app/workflow-resources/{id}/trace:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_TraceResource
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Trace'
+    /api/app/workflows:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListDrafts
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DraftPage'
+        post:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_CreateDraft
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateDraftRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CreatedDraft'
+    /api/app/workflows/{id}:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_GetDraft
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Draft'
+        put:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_SaveDraft
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DraftEdit'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Draft'
+    /api/app/workflows/{id}/releases:
+        get:
+            tags:
+                - ServicePanelService
+            operationId: ServicePanelService_ListDraftReleases
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReleasePage'
+components:
+    schemas:
+        Bundle:
+            type: object
+            properties:
+                data:
+                    type: string
+                    format: bytes
+        Capability:
+            type: object
+            properties:
+                key:
+                    type: string
+                parameter:
+                    type: string
+                binding:
+                    type: string
+                definition_id:
+                    type: string
+                video_definition_id:
+                    type: string
+                ports:
+                    type: array
+                    items:
+                        type: string
+                output:
+                    type: string
+        CapabilityPage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Capability'
+                next_after:
+                    type: string
+                binding:
+                    type: string
+                input:
+                    type: string
+                output:
+                    type: string
+        CreateDraftRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                nodes:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Node'
+                request_key:
+                    type: string
+        CreatedDraft:
+            type: object
+            properties:
+                workflow_id:
+                    type: string
+                name:
+                    type: string
+                revision:
+                    type: integer
+                    format: int64
+                ref:
+                    $ref: '#/components/schemas/DraftRef'
+        Definition:
+            type: object
+            properties:
+                definition_id:
+                    type: string
+                key:
+                    type: string
+                root_message:
+                    type: string
+                digest:
+                    type: string
+        DefinitionPage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Definition'
+                next_after:
+                    type: string
+        Description:
+            type: object
+            properties:
+                definition_id:
+                    type: string
+                key:
+                    type: string
+                root_message:
+                    type: string
+                digest:
+                    type: string
+                fields:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Field'
+                truncated:
+                    type: boolean
+        Draft:
+            type: object
+            properties:
+                workflow_id:
+                    type: string
+                name:
+                    type: string
+                revision:
+                    type: integer
+                    format: int64
+                nodes:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Node'
+                actions:
+                    type: array
+                    items:
+                        type: string
+        DraftEdit:
+            type: object
+            properties:
+                expected_revision:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                nodes:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Node'
+                request_key:
+                    type: string
+        DraftPage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DraftSummary'
+                next_after:
+                    type: string
+        DraftRef:
+            type: object
+            properties:
+                kind:
+                    type: string
+                id:
+                    type: string
+                revision:
+                    type: integer
+                    format: int64
+        DraftSummary:
+            type: object
+            properties:
+                workflow_id:
+                    type: string
+                name:
+                    type: string
+                revision:
+                    type: integer
+                    format: int64
+        Edge:
+            type: object
+            properties:
+                job_id:
+                    type: string
+                node_key:
+                    type: string
+                input_port:
+                    type: string
+                input_resource_id:
+                    type: string
+                output_port:
+                    type: string
+                output_resource_id:
+                    type: string
+        Field:
+            type: object
+            properties:
+                name:
+                    type: string
+                path:
+                    type: array
+                    items:
+                        type: integer
+                        format: int32
+                type:
+                    type: string
+                repeated:
+                    type: boolean
+        Input:
+            type: object
+            properties:
+                port:
+                    type: string
+                definition_id:
+                    type: string
+                path:
+                    type: array
+                    items:
+                        type: integer
+                        format: int32
+                usage:
+                    type: string
+        Job:
+            type: object
+            properties:
+                job_id:
+                    type: string
+                workflow_id:
+                    type: string
+                version_id:
+                    type: string
+                name:
+                    type: string
+                status:
+                    type: string
+                digest:
+                    type: string
+                direct:
+                    type: boolean
+                retry_of:
+                    type: string
+                created_at:
+                    type: string
+                updated_at:
+                    type: string
+                error:
+                    type: string
+                inputs:
+                    type: object
+                    additionalProperties:
+                        type: string
+                outputs:
+                    type: object
+                    additionalProperties:
+                        type: string
+                steps:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Step'
+        JobPage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Job'
+                next_after:
+                    type: string
+        Link:
+            type: object
+            properties:
+                port:
+                    type: string
+                source:
+                    type: string
+                output:
+                    type: string
+        Node:
+            type: object
+            properties:
+                key:
+                    type: string
+                inputs:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Input'
+                links:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Link'
+                definition_id:
+                    type: string
+                capability:
+                    type: string
+                binding:
+                    type: string
+                params:
+                    $ref: '#/components/schemas/Params'
+        Panel:
+            type: object
+            properties:
+                service:
+                    type: string
+                panel:
+                    type: string
+                plugin:
+                    type: string
+                version:
+                    type: string
+                sha256:
+                    type: string
+                hostApi:
+                    type: string
+                bundlePath:
+                    type: string
+                actions:
+                    type: array
+                    items:
+                        type: string
+        Params:
+            type: object
+            properties:
+                size:
+                    type: integer
+                    format: int32
+                angle:
+                    type: integer
+                    format: int32
+        Plan:
+            type: object
+            properties:
+                compiler:
+                    type: string
+                nodes:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Node'
+        Release:
+            type: object
+            properties:
+                version_id:
+                    type: string
+                workflow_id:
+                    type: string
+                definition_id:
+                    type: string
+                name:
+                    type: string
+                revision:
+                    type: integer
+                    format: int64
+                status:
+                    type: string
+                digest:
+                    type: string
+                created_at:
+                    type: string
+                retired_at:
+                    type: string
+        ReleasePage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Release'
+                next_after:
+                    type: string
+        Resource:
+            type: object
+            properties:
+                resource_id:
+                    type: string
+                definition_id:
+                    type: string
+                name:
+                    type: string
+                mime_type:
+                    type: string
+                size:
+                    type: integer
+                    format: int64
+                sha256:
+                    type: string
+                width:
+                    type: integer
+                    format: int32
+                height:
+                    type: integer
+                    format: int32
+                created_at:
+                    type: string
+                job_id:
+                    type: string
+                node_key:
+                    type: string
+                port:
+                    type: string
+        ResourcePage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Resource'
+                next_after:
+                    type: string
+        Step:
+            type: object
+            properties:
+                node_key:
+                    type: string
+                capability:
+                    type: string
+                binding:
+                    type: string
+                operation_id:
+                    type: string
+                reconcile:
+                    type: boolean
+                status:
+                    type: string
+                inputs:
+                    type: object
+                    additionalProperties:
+                        type: string
+                outputs:
+                    type: object
+                    additionalProperties:
+                        type: string
+        Trace:
+            type: object
+            properties:
+                resources:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Resource'
+                edges:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Edge'
+                truncated:
+                    type: boolean
+        Version:
+            type: object
+            properties:
+                version_id:
+                    type: string
+                workflow_id:
+                    type: string
+                definition_id:
+                    type: string
+                name:
+                    type: string
+                revision:
+                    type: integer
+                    format: int64
+                status:
+                    type: string
+                digest:
+                    type: string
+                created_at:
+                    type: string
+                retired_at:
+                    type: string
+                plan:
+                    $ref: '#/components/schemas/Plan'
+tags:
+    - name: ServicePanelService

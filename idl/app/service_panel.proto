@@ -1,0 +1,355 @@
+syntax = "proto3";
+
+package app.service_panel;
+
+import "api.proto";
+import "google/api/annotations.proto";
+import "openapiv3/annotations.proto";
+
+option go_package = "app/service_panel";
+
+// Same-origin product session required. Writes require Origin and a stable
+// request_key. Failures use Failure and HTTP 400/401/403/404/409/502/503.
+// A bundle is raw application/javascript. JSON revisions are safe integers.
+// Empty node/input/path arrays are meaningful and must not be omitted.
+service ServicePanelService {
+  rpc ResolvePanel(PanelRequest) returns (Panel) {
+    option (google.api.http) = {get: "/api/app/service-panels/{service}"};
+    option (api.get) = "/api/app/service-panels/:service";
+  }
+  rpc GetPanelBundle(BundleRequest) returns (Bundle) {
+    option (google.api.http) = {get: "/api/app/service-panels/{service}/bundle.js" response_body: "data"};
+    option (api.get) = "/api/app/service-panels/:service/bundle.js";
+  }
+  rpc ListDrafts(PageRequest) returns (DraftPage) {
+    option (google.api.http) = {get: "/api/app/workflows"};
+    option (api.get) = "/api/app/workflows";
+  }
+  rpc CreateDraft(CreateDraftRequest) returns (CreatedDraft) {
+    option (google.api.http) = {post: "/api/app/workflows" body: "*"};
+    option (api.post) = "/api/app/workflows";
+  }
+  rpc GetDraft(ObjectRequest) returns (Draft) {
+    option (google.api.http) = {get: "/api/app/workflows/{id}"};
+    option (api.get) = "/api/app/workflows/:id";
+  }
+  rpc SaveDraft(SaveDraftRequest) returns (Draft) {
+    option (google.api.http) = {put: "/api/app/workflows/{id}" body: "edit"};
+    option (api.put) = "/api/app/workflows/:id";
+  }
+  rpc ListDefinitions(PageRequest) returns (DefinitionPage) {
+    option (google.api.http) = {get: "/api/app/workflow-definitions"};
+    option (api.get) = "/api/app/workflow-definitions";
+  }
+  rpc DescribeDefinition(ObjectRequest) returns (Description) {
+    option (google.api.http) = {get: "/api/app/workflow-definitions/{id}"};
+    option (api.get) = "/api/app/workflow-definitions/:id";
+  }
+  rpc ListCapabilities(PageRequest) returns (CapabilityPage) {
+    option (google.api.http) = {get: "/api/app/workflow-capabilities"};
+    option (api.get) = "/api/app/workflow-capabilities";
+  }
+  rpc ListReleases(PageRequest) returns (ReleasePage) {
+    option (google.api.http) = {get: "/api/app/workflow-releases"};
+    option (api.get) = "/api/app/workflow-releases";
+  }
+  rpc ListDraftReleases(DraftReleasesRequest) returns (ReleasePage) {
+    option (google.api.http) = {get: "/api/app/workflows/{id}/releases"};
+    option (api.get) = "/api/app/workflows/:id/releases";
+  }
+  rpc GetRelease(ObjectRequest) returns (Version) {
+    option (google.api.http) = {get: "/api/app/workflow-releases/{id}"};
+    option (api.get) = "/api/app/workflow-releases/:id";
+  }
+  rpc ListJobs(PageRequest) returns (JobPage) {
+    option (google.api.http) = {get: "/api/app/workflow-jobs"};
+    option (api.get) = "/api/app/workflow-jobs";
+  }
+  rpc GetJob(ObjectRequest) returns (Job) {
+    option (google.api.http) = {get: "/api/app/workflow-jobs/{id}"};
+    option (api.get) = "/api/app/workflow-jobs/:id";
+  }
+  rpc ListResources(PageRequest) returns (ResourcePage) {
+    option (google.api.http) = {get: "/api/app/workflow-resources"};
+    option (api.get) = "/api/app/workflow-resources";
+  }
+  rpc GetResource(ObjectRequest) returns (Resource) {
+    option (google.api.http) = {get: "/api/app/workflow-resources/{id}"};
+    option (api.get) = "/api/app/workflow-resources/:id";
+  }
+  rpc TraceResource(ObjectRequest) returns (Trace) {
+    option (google.api.http) = {get: "/api/app/workflow-resources/{id}/trace"};
+    option (api.get) = "/api/app/workflow-resources/:id/trace";
+  }
+}
+
+message PanelRequest {
+  string service = 1 [(api.path) = "service"];
+}
+
+message BundleRequest {
+  string service = 1 [(api.path) = "service"];
+  string sha256 = 2 [(api.query) = "sha256"];
+}
+
+message Panel {
+  string service = 1;
+  string panel = 2;
+  string plugin = 3;
+  string version = 4;
+  string sha256 = 5;
+  string host_api = 6 [json_name = "hostApi", (api.go_tag) = "json:\"hostApi\""];
+  string bundle_path = 7 [json_name = "bundlePath", (api.go_tag) = "json:\"bundlePath\""];
+  repeated string actions = 8;
+}
+
+message Bundle {
+  bytes data = 1;
+}
+
+message PageRequest {
+  optional string after = 1 [(api.query) = "after"];
+  optional int32 limit = 2 [(api.query) = "limit"];
+}
+
+message ObjectRequest {
+  string id = 1 [(api.path) = "id"];
+}
+
+message DraftReleasesRequest {
+  string id = 1 [(api.path) = "id"];
+  optional string after = 2 [(api.query) = "after"];
+  optional int32 limit = 3 [(api.query) = "limit"];
+}
+
+message CreateDraftRequest {
+  string name = 1;
+  repeated Node nodes = 2;
+  string request_key = 3 [json_name = "request_key"];
+}
+
+message SaveDraftRequest {
+  string id = 1 [(api.path) = "id"];
+  DraftEdit edit = 2;
+}
+
+message DraftEdit {
+  int64 expected_revision = 1 [json_name = "expected_revision", (openapi.v3.property) = {type:"integer" format:"int64"}];
+  string name = 2;
+  repeated Node nodes = 3;
+  string request_key = 4 [json_name = "request_key"];
+}
+
+message Node {
+  string key = 1;
+  repeated Input inputs = 2;
+  repeated Link links = 3;
+  optional string definition_id = 4 [json_name = "definition_id"];
+  optional string capability = 5;
+  optional string binding = 6;
+  Params params = 7;
+}
+
+message Params {
+  optional int32 size = 1;
+  optional int32 angle = 2;
+}
+
+message Input {
+  string port = 1;
+  string definition_id = 2 [json_name = "definition_id"];
+  repeated int32 path = 3;
+  optional string usage = 4;
+}
+
+message Link {
+  string port = 1;
+  string source = 2;
+  string output = 3;
+}
+
+message DraftSummary {
+  string workflow_id = 1 [json_name = "workflow_id"];
+  string name = 2;
+  int64 revision = 3 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+}
+
+message DraftRef {
+  string kind = 1;
+  string id = 2;
+  int64 revision = 3 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+}
+
+message Definition {
+  string definition_id = 1 [json_name = "definition_id"];
+  string key = 2;
+  string root_message = 3 [json_name = "root_message"];
+  string digest = 4;
+}
+
+message Field {
+  string name = 1;
+  repeated int32 path = 2;
+  string type = 3;
+  bool repeated = 4;
+}
+
+message Capability {
+  string key = 1;
+  optional string parameter = 2;
+  optional string binding = 3;
+  optional string definition_id = 4 [json_name = "definition_id"];
+  optional string video_definition_id = 5 [json_name = "video_definition_id"];
+  repeated string ports = 6;
+  optional string output = 7;
+}
+
+message Release {
+  string version_id = 1 [json_name = "version_id"];
+  string workflow_id = 2 [json_name = "workflow_id"];
+  string definition_id = 3 [json_name = "definition_id"];
+  string name = 4;
+  int64 revision = 5 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+  string status = 6;
+  string digest = 7;
+  string created_at = 8 [json_name = "created_at"];
+  optional string retired_at = 9 [json_name = "retired_at"];
+}
+
+message Plan {
+  string compiler = 1;
+  repeated Node nodes = 2;
+}
+
+message Step {
+  string node_key = 1 [json_name = "node_key"];
+  string capability = 2;
+  string binding = 3;
+  string operation_id = 4 [json_name = "operation_id"];
+  optional bool reconcile = 5;
+  string status = 6;
+  map<string, string> inputs = 7;
+  map<string, string> outputs = 8;
+}
+
+message Job {
+  string job_id = 1 [json_name = "job_id"];
+  string workflow_id = 2 [json_name = "workflow_id"];
+  string version_id = 3 [json_name = "version_id"];
+  string name = 4;
+  string status = 5;
+  string digest = 6;
+  optional bool direct = 7;
+  optional string retry_of = 8 [json_name = "retry_of"];
+  string created_at = 9 [json_name = "created_at"];
+  string updated_at = 10 [json_name = "updated_at"];
+  optional string error = 11;
+  map<string, string> inputs = 12;
+  map<string, string> outputs = 13;
+  repeated Step steps = 14;
+}
+
+message Resource {
+  string resource_id = 1 [json_name = "resource_id"];
+  string definition_id = 2 [json_name = "definition_id"];
+  string name = 3;
+  string mime_type = 4 [json_name = "mime_type"];
+  int64 size = 5 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+  string sha256 = 6;
+  int32 width = 7;
+  int32 height = 8;
+  string created_at = 9 [json_name = "created_at"];
+  optional string job_id = 10 [json_name = "job_id"];
+  optional string node_key = 11 [json_name = "node_key"];
+  optional string port = 12;
+}
+
+message Edge {
+  string job_id = 1 [json_name = "job_id"];
+  string node_key = 2 [json_name = "node_key"];
+  string input_port = 3 [json_name = "input_port"];
+  string input_resource_id = 4 [json_name = "input_resource_id"];
+  string output_port = 5 [json_name = "output_port"];
+  string output_resource_id = 6 [json_name = "output_resource_id"];
+}
+
+message Trace {
+  repeated Resource resources = 1;
+  repeated Edge edges = 2;
+  bool truncated = 3;
+}
+
+message Failure {
+  string code = 1;
+  optional string reason = 2;
+}
+
+message Draft {
+  string workflow_id = 1 [json_name = "workflow_id"];
+  string name = 2;
+  int64 revision = 3 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+  repeated Node nodes = 4;
+  repeated string actions = 5;
+}
+
+message CreatedDraft {
+  string workflow_id = 1 [json_name = "workflow_id"];
+  string name = 2;
+  int64 revision = 3 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+  DraftRef ref = 4;
+}
+
+message Description {
+  string definition_id = 1 [json_name = "definition_id"];
+  string key = 2;
+  string root_message = 3 [json_name = "root_message"];
+  string digest = 4;
+  repeated Field fields = 5;
+  bool truncated = 6;
+}
+
+message Version {
+  string version_id = 1 [json_name = "version_id"];
+  string workflow_id = 2 [json_name = "workflow_id"];
+  string definition_id = 3 [json_name = "definition_id"];
+  string name = 4;
+  int64 revision = 5 [(openapi.v3.property) = {type:"integer" format:"int64"}];
+  string status = 6;
+  string digest = 7;
+  string created_at = 8 [json_name = "created_at"];
+  optional string retired_at = 9 [json_name = "retired_at"];
+  Plan plan = 10;
+}
+
+message DraftPage {
+  repeated DraftSummary items = 1;
+  optional string next_after = 2 [json_name = "next_after"];
+}
+
+message DefinitionPage {
+  repeated Definition items = 1;
+  optional string next_after = 2 [json_name = "next_after"];
+}
+
+message CapabilityPage {
+  repeated Capability items = 1;
+  optional string next_after = 2 [json_name = "next_after"];
+  string binding = 3;
+  string input = 4;
+  string output = 5;
+}
+
+message ReleasePage {
+  repeated Release items = 1;
+  optional string next_after = 2 [json_name = "next_after"];
+}
+
+message JobPage {
+  repeated Job items = 1;
+  optional string next_after = 2 [json_name = "next_after"];
+}
+
+message ResourcePage {
+  repeated Resource items = 1;
+  optional string next_after = 2 [json_name = "next_after"];
+}

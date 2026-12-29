@@ -60,6 +60,7 @@ func RegisterApplication(h *server.Hertz, dist string, credentials auth, executo
 		}
 		api.sessions = newWebSessions()
 		h.GET("/api/app/me", api.me)
+		api.registerServicePanels(h)
 		h.Any("/api/app/nap/*tail", api.agent)
 		h.GET("/", func(_ context.Context, c *app.RequestContext) {
 			if _, ok := webOrigin(c, false); !ok {

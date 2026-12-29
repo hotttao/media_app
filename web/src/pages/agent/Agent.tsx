@@ -15,6 +15,8 @@ import remarkGfm from "remark-gfm";
 import { useStore } from "zustand";
 import type { Catalog, Session } from "../../api";
 import { type Summary, status } from "../production/model";
+import { WorkflowResults } from "../workflows/Results";
+import type { Reference } from "../workflows/model";
 import { type Chat, producerStore } from "./session";
 import "./agent.css";
 
@@ -24,7 +26,21 @@ const touch = window.matchMedia("(pointer: coarse)").matches;
 
 const Reply: MarkdownComponent = ({ children, className }) => (
   <div className={`producer-md ${className ?? ""}`}>
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} disallowedElements={["img"]}>
+    <ReactMarkdown
+      skipHtml
+      remarkPlugins={[remarkGfm]}
+      disallowedElements={["img"]}
+      components={{
+        a: ({ href, children }) =>
+          href && /^https?:\/\//.test(href) && !href.includes("#workflows") ? (
+            <a href={href} rel="noopener noreferrer" target="_blank">
+              {children}
+            </a>
+          ) : (
+            <span>{children}</span>
+          ),
+      }}
+    >
       {children}
     </ReactMarkdown>
   </div>
@@ -71,7 +87,14 @@ function RecentFilms({ api }: { api: Catalog }) {
   );
 }
 
-function Conversation({ api, access }: { api: Catalog; access: Access }) {
+type WorkflowBridge = {
+  openWorkflow: (id: string) => void;
+  saved: number;
+  handoff?: Reference;
+  clearHandoff: () => void;
+  split: boolean;
+};
+function Conversation({ api, access, bridge }: { api: Catalog; access: Access; bridge: WorkflowBridge }) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [chatError, setChatError] = useState(false);
   const [revision, refresh] = useState(0);
@@ -82,6 +105,23 @@ function Conversation({ api, access }: { api: Catalog; access: Access }) {
   const composer = useRef<ComposerHandle>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const [toolUpdates, hint] = useState(0);
+  const { handoff, clearHandoff, split } = bridge;
+  useEffect(() => {
+    if (!handoff) return;
+    const prompt = `请读取工作流草稿 ${handoff.workflow_id}（交接时修订 ${handoff.revision}），核对最新内容并说明节点。`;
+    setText((value) => (value ? `${value}\n${prompt}` : prompt));
+    clearHandoff();
+    composer.current?.focus({ caret: "end" });
+  }, [handoff, clearHandoff]);
+  useEffect(() => {
+    if (split) return;
+    const pane = transcript.current;
+    if (pane && typeof history.state?.scrollTop === "number") {
+      pane.scrollTop = history.state.scrollTop;
+      history.replaceState({ ...history.state, scrollTop: undefined }, "");
+    }
+  }, [split]);
   const storageKey = `media:producer:${access.mode}:${access.owner}`;
   const [store] = useState(() =>
     producerStore(
@@ -104,6 +144,7 @@ function Conversation({ api, access }: { api: Catalog; access: Access }) {
       (id, count) => {
         if (id === store.getState().activeSessionId) setCalls(count);
       },
+      () => hint((n) => n + 1),
     ),
   );
   const {
@@ -241,7 +282,18 @@ function Conversation({ api, access }: { api: Catalog; access: Access }) {
             {isSwitching ? (
               <p>正在读取对话…</p>
             ) : (
-              <Transcript locale="zh-CN" messages={messages} markdown={Reply} />
+              <>
+                <Transcript locale="zh-CN" messages={messages} markdown={Reply} />
+                {current && loadedSessionId === current && (
+                  <WorkflowResults
+                    key={current}
+                    api={api}
+                    messages={messages}
+                    refresh={bridge.saved + toolUpdates}
+                    openWorkflow={bridge.openWorkflow}
+                  />
+                )}
+              </>
             )}
           </div>
         )}
@@ -308,7 +360,11 @@ function Conversation({ api, access }: { api: Catalog; access: Access }) {
   );
 }
 
-export default function Agent({ api, session }: { api: Catalog; session: Session }) {
+export default function Agent({
+  api,
+  session,
+  bridge,
+}: { api: Catalog; session: Session; bridge: WorkflowBridge }) {
   const [access, setAccess] = useState<Access | null>();
   useEffect(() => {
     let active = true;
@@ -328,7 +384,7 @@ export default function Agent({ api, session }: { api: Catalog; session: Session
   return (
     <main className="producer">
       {access && !readOnly && access.mode !== "disabled" && access.agent === "producer" ? (
-        <Conversation api={api} access={access} />
+        <Conversation api={api} access={access} bridge={bridge} />
       ) : (
         <section className="producer-intro">
           <div className="producer-mark">

@@ -9,6 +9,7 @@ import {
   createCPReconnectStream,
 } from "@neutree-ai/ui-sdk";
 import type { Catalog } from "../../api";
+import { workflowOperation } from "../workflows/model";
 
 export type Chat = { id: string; name: string; preview: string; last_active_at: string };
 type Detail = {
@@ -30,6 +31,7 @@ export function producerStore(
   effects: AgentSessionEffects,
   drafts: DraftStore,
   reportCalls: (id: string, count: number) => void,
+  hint: () => void,
 ) {
   const relay: AgentSessionApi = {
     getWorkspaceMessages: (_, id) => api.app(`${ws}/messages?session_id=${encodeURIComponent(id)}`),
@@ -53,5 +55,12 @@ export function producerStore(
     sse: { createAgentChat, createCPReconnectStream },
     effects,
     drafts,
+    // A dispatcher hint has no reliable session ID. Re-read only the loaded store.
+    toolResults: {
+      dispatch({ toolName, toolInput }) {
+        if (workflowOperation(toolName, toolInput)) hint();
+      },
+      destroy() {},
+    },
   });
 }

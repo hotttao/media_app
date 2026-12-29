@@ -26,7 +26,7 @@ func TestPublish(t *testing.T) {
 	t.Setenv("MEDIA_WORKFLOW_ORIGIN", "https://workflow.example.org")
 	t.Setenv("MEDIA_PROVIDER", "test-provider")
 	t.Setenv("MEDIA_MODEL", "test/model:1")
-	remote, err := render(dir, true)
+	remote, err := render(dir, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,11 +34,30 @@ func TestPublish(t *testing.T) {
 	if err != nil || in.Spec.Servers["media-workflow"].Identify || in.Spec.Servers["media-workflow"].URL != "https://workflow.example.org/mcp" {
 		t.Fatal("invalid Workflow binding")
 	}
+	for _, readers := range []bool{false, true} {
+		for _, producer := range []bool{false, true} {
+			release, err := render(dir, readers, producer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			spec, err := application.Parse(release.spec, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for id, a := range spec.Spec.Agents {
+				_, bound := a.MCP["media-workflow"]
+				want := id == "producer" && producer || readers && slices.Contains([]string{"visual", "editor", "closeup"}, id)
+				if bound != want {
+					t.Fatalf("unexpected role %s (readers=%v producer=%v)", id, readers, producer)
+				}
+			}
+		}
+	}
 	t.Setenv("MEDIA_WORKFLOW_ORIGIN", "https://media.example.org:443")
-	if _, err := render(dir, true); err == nil {
+	if _, err := render(dir, true, false); err == nil {
 		t.Fatal("accepted same origin")
 	}
-	r, err := render(dir, false)
+	r, err := render(dir, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

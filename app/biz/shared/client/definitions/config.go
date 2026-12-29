@@ -1,5 +1,5 @@
-// Package definitions reads the workflow catalog through its authenticated MCP
-// endpoint. Only operator-supplied endpoints and credentials are accepted.
+// Package definitions calls the Workflow catalog through Infra or, in
+// standalone deployments, an operator-configured MCP endpoint.
 package definitions
 
 import (
@@ -15,6 +15,7 @@ import (
 var errConfig = errors.New("invalid workflow MCP configuration")
 
 type Client struct {
+	managed  CatalogPost
 	endpoint string
 	tokens   map[string]string
 }

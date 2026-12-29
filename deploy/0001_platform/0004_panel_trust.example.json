@@ -1,0 +1,28 @@
+[
+  {
+    "service": "media-workflow",
+    "panel": "media-workflow",
+    "plugin": "media-workflow-web",
+    "hostApi": "nap.panel/v1",
+    "artifacts": [
+      {
+        "version": "1.0.0",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "actions": [
+      "draft.list",
+      "draft.get",
+      "definition.list",
+      "definition.get",
+      "capability.list",
+      "release.list",
+      "release.get",
+      "job.list",
+      "job.get",
+      "resource.list",
+      "resource.get",
+      "resource.trace"
+    ]
+  }
+]

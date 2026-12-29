@@ -1,0 +1,14 @@
+{
+  "platform_url": "https://platform.example.com",
+  "client_id": "media-app",
+  "client_secret": "replace-with-application-secret",
+  "mode": "platform",
+  "users": [
+    {
+      "owner": "example-owner",
+      "external_id": "customer-42",
+      "display_name": "示例用户",
+      "read_only": false
+    }
+  ]
+}

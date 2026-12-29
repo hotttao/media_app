@@ -37,9 +37,20 @@
    }
    ```
 
-2. 服务提供者将[目录样例](0001_service.yaml)中的地址改为对平台网关可达的真实 `/mcp`。按[服务目录发布](../../../media_infra/docs/interface/service.md)用专属注册令牌提交，核对 `GET /api/mcp-catalog` 的 ID 和完整 URL。服务目录没有预览模式，下面的应用发布工具不会提交目录。AppSpec 中仅有地址仍不足以挂载工具。控制面按目录中的服务 ID、来源和路径匹配成功后才生成运行时代理地址。若先建了工作区，补发目录后需要重新加载 Agent 配置。内网或 HTTP 联调时，将规范化的完整来源加入网关的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。容器内的回环地址指向容器自身。
+2. 服务提供者将[目录样例](0001_service.yaml)中的地址改为对平台网关可达的真实 `/mcp`。按[服务目录发布](../../../media_infra/docs/interface/service_spec.md)用专属注册令牌提交，核对 `GET /api/mcp-catalog` 的 ID 和完整 URL。服务目录没有预览模式，下面的应用发布工具不会提交目录。AppSpec 中仅有地址仍不足以挂载工具。控制面按目录中的服务 ID、来源和路径匹配成功后才生成运行时代理地址。若先建了工作区，补发目录后需要重新加载 Agent 配置。内网或 HTTP 联调时，将规范化的完整来源加入网关的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。容器内的回环地址指向容器自身。
 3. 配置 `CATALOG_PLATFORM_FILE` 后，App 后端用上面同一份 owner 和 external_id 映射，通过 [Infra SDK](../../../media_infra/pkg/server-sdk/saas.go) 换取托管用户令牌并请求 `POST /_saas/media-workflow/catalog`。首次管理资产可早于第一次对话。此模式不读取 `CATALOG_WORKFLOW_FILE`，授权失败也不会回退直连。未配置平台连接时，独立模式仍可用静态配置。
-4. Workflow 提供者经 [ServiceSpec](../../../media_infra/docs/interface/service_spec.md) 独立登记。管理员为对应 App 的 `client_id` 批准实际 API 命令，给 Agent 单独批准只读操作。工作区当前所有者是同一个托管账号时，Agent 与 App 访问同一份 Workflow 资源。浏览器面板按当前 Infra 登录用户授权。
+4. Workflow 提供者经 [ServiceSpec](../../../media_infra/docs/interface/service_spec.md) 独立登记。管理员为对应 App 的 `client_id` 批准实际 API 命令，给 Agent 单独批准查询操作，制片建稿另行审批。工作区当前所有者是同一个托管账号时，Agent 与 App 访问同一份 Workflow 资源。Infra Web 面板按当前 Infra 登录用户授权，Media App 面板始终使用产品会话映射的托管用户。
+
+## 在产品内启用工作流
+
+先按 [ServiceSpec 接入标准](../../../media_infra/docs/interface/service_spec.md)发布 Workflow 面板。产品用户只登录 Media App，使用平台托管身份。两端不要求存在同名个人账号或建立个人绑定。
+
+1. App 使用 `-web` 指向独立构建的 `web/dist`，配置 `CATALOG_AUTH_FILE`、`CATALOG_PLATFORM_FILE` 和 `PANEL_TRUST_FILE`。把[只读面板许可样例](0004_panel_trust.example.json)复制到部署目录。将版本和全零占位值替换为已审核版本及该份脚本的 SHA-256 小写十六进制值。文件只允许运维人员修改，可设 0600。每次打开重新核验，未批准或上游停用时不可加载。
+2. 对于 `POST /api/catalog`，管理员在服务策略 `apps[client_id]` 允许本应用实际需要的查询。完整只读示例包括 `list_workflow_drafts`、`get_workflow_draft`、`list_definitions`、`describe_definition`、`list_workflow_capabilities`、`list_workflow_releases`、`get_workflow_release`、`list_jobs`、`get_job`、`list_resources`、`get_resource`、`trace_resource`。保留已有资产服务所需的独立批准项。
+3. 启用人工新建时，分别在许可文件和 Infra 应用策略中追加 `draft.create` 和 `create_workflow_draft`。允许保存已有图时，分别追加 `draft.save` 和 `save_workflow_draft`。产品或平台映射只读时两种写操作都拒绝。制片权限按下文的 AppSpec 绑定和独立角色策略审核。
+4. 登录后访问 `/#workflows` 查看列表或新建。用 `/#workflows/drafts/{workflow_id}` 打开已有草稿。用户进入制片对话前无需供给工作区。卡片按原 ID 重新读取，不能依据历史消息授予读取权限。
+
+应用升级 SDK 时，在 `media_infra/pkg/panel-sdk` 运行 `npm ci` 和 `npm pack`，把对应版本的 tar 包复制到 `media_app/web/vendor`，更新依赖和锁文件后重新构建。仅更新兼容的 Workflow 插件时发布新版本并核准新摘要即可。回退也要以新版本号发布留存脚本，重新批准并刷新页面。
 
 ## 离线校验
 
@@ -71,9 +82,11 @@ go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/publish.go" --
 
 `--apply` 依次上传八份 Prompt，重新预览完整声明，成功后提交 AppSpec 并查询 `/apps/v1/spec/status`。不会启用 `prune`。若预览失败，已经上传的 Prompt 会保留，修正后可按相同内容重试。提交成功后检查各角色的 `blocked`、`up_to_date` 和工作区数量。
 
-默认发布只绑定 `media-app`。批准 Workflow 只读访问后设置 `MEDIA_WORKFLOW_ORIGIN`，并在预览和提交命令的目录参数前均加入 `--workflow-read-only`。该开关只给 visual、editor 和 closeup 增加 MCP 绑定。Infra 运行策略与 Workflow 后端负责实际限权。`media-workflow` 不声明 `identify_caller`，必须与 Media App 自有 MCP 使用不同来源。
+默认发布只绑定 `media-app`。批准 Workflow 只读访问后设置 `MEDIA_WORKFLOW_ORIGIN`，并在预览和提交命令的目录参数前均加入 `--workflow-read-only`。该开关只给 visual、editor 和 closeup 增加 MCP 绑定。要让制片查询或新建工作流，设置相同的来源并单独加入 `--workflow-producer`。两个开关可组合，均不授予写权限。基础查询由 Infra 策略的 `agent` 批准。制片新建还需管理员为当前应用、角色和托管用户配置 `managed_agents`，例如 `[{"client_id":"media-app","agent":"producer","user_id":"<Infra 托管用户 ID>","operations":["create_workflow_draft"]}]`。不要将新建、覆盖、发布或执行放入基础列表。移除该条目可立即撤销后续请求的建稿权。Infra 运行策略与 Workflow 后端负责实际限权。`media-workflow` 不声明 `identify_caller`，必须与 Media App 自有 MCP 使用不同来源。
 
 ## 验收
+
+- 仅登录产品测试账号。先创建一张 Workflow 草稿，让制片读取该 `workflow_id`。再要求获准的制片新建工作流，打开对话卡，修改并保存。制片应读回相同 ID 的最新修订。以下短片方案验收使用 `project_id`，与工作流草稿分开。
 
 - 登录有主图的用户，要求制片核对商品并创建两镜草稿。核对返回的项目 ID、修订和主图，确认没有新 Job。MCP 的 `arguments.items` 每批 1 至 16 项，每项含 `input`。草稿写入还需稳定的 `request_key`。超时后先核对项目，相同请求才复用原键。
 - 检查 `tools/list` 没有 `review_production`，直接调用也必须失败。切换用户确认另一主体不能看到原有资产和项目。授权只读的主体不得创建草稿。

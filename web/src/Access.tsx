@@ -1,5 +1,6 @@
+import { panelHostInstalled } from "@media-infra/panel-sdk";
 import { ArrowRight, Clapperboard, Image, KeyRound, Tag, User, Users } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Catalog, type Session } from "./api";
 import "./access.css";
 
@@ -12,23 +13,46 @@ export function Access({
   const [error, setError] = useState("");
   const [useToken, setUseToken] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [client] = useState(() => new Catalog(() => setUser(null)));
+  const expire = useCallback(() => {
+    setUser(null);
+    setError("");
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("media:producer:")) sessionStorage.removeItem(key);
+  }, []);
+  const [client] = useState(() => new Catalog(expire));
+  useEffect(() => {
+    // An executed extension can retain globals. Unmount, abort, then reset the document before signing in again.
+    if (user === null && panelHostInstalled()) {
+      client.close();
+      location.reload();
+      return;
+    }
+    if (!user) return;
+    const check = () => {
+      if (!panelHostInstalled()) return;
+      client.session().then(
+        (next) => {
+          if (next.owner !== user.owner || next.read_only !== user.read_only) expire();
+        },
+        () => {},
+      );
+    };
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [client, expire, user]);
   const channel = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
     const updates = new BroadcastChannel("media-app-session");
     channel.current = updates;
     updates.onmessage = (event) => {
-      if (event.data === "logout") {
-        setUser(null);
-        setError("");
-      }
+      if (event.data === "logout" || event.data === "login") expire();
     };
     return () => {
       channel.current = null;
       updates.close();
     };
-  }, []);
+  }, [expire]);
   useEffect(() => {
     client
       .session()
@@ -43,8 +67,7 @@ export function Access({
     try {
       await client.session("DELETE");
       channel.current?.postMessage("logout");
-      setUser(null);
-      setError("");
+      expire();
     } catch {
       setError("退出失败，请再次尝试");
     }
@@ -100,6 +123,7 @@ export function Access({
             setError("");
             try {
               setUser(await client.session("POST", credentials));
+              channel.current?.postMessage("login");
               form.reset();
               setUseToken(false);
             } catch (e) {
