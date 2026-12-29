@@ -164,7 +164,7 @@ func (s *Service) advance(ctx context.Context, o string, p *d.Project) (bool, er
 				Revision int64  `json:"revision"`
 			}
 			node := object{"key": "shot", "inputs": []any{}, "binding": "local", "capability": shot.Capability, "definition_id": shot.Definition}
-			if err := call("save_workflow_draft", object{"name": fmt.Sprintf("%s · 镜头 %d", p.Name, i+1), "nodes": []object{node}}, key+"draft", &graph); err != nil {
+			if err := call("create_workflow_draft", object{"name": fmt.Sprintf("%s · 镜头 %d", p.Name, i+1), "nodes": []object{node}}, key+"draft", &graph); err != nil {
 				return false, err
 			}
 			if uuid.Validate(graph.ID) != nil || graph.Revision != 1 {

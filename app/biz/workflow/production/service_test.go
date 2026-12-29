@@ -112,3 +112,32 @@ func TestResearchControls(t *testing.T) {
 		}
 	}
 }
+
+func TestProductionCreatesNewDraftBeforePublishing(t *testing.T) {
+	graph, version := uuid.NewString(), uuid.NewString()
+	p := d.Project{ID: "abc", Kind: "production", Status: "approved", Approval: 1, Shots: []d.Shot{{Source: "image", Definition: "def", Attempt: 2}}}
+	var calls []string
+	s := Service{Workflow: upstreamCall(func(method, key string, out any) error {
+		calls = append(calls, method+" "+key)
+		var result any
+		switch method {
+		case "get_resource":
+			result = resource{ID: "image", Definition: "def"}
+		case "create_workflow_draft":
+			result = object{"workflow_id": graph, "revision": 1}
+		case "publish_workflow":
+			result = object{"workflow_id": graph, "version_id": version}
+		default:
+			t.Fatal(method)
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(data, out)
+	})}
+	want := []string{"get_resource ", "create_workflow_draft production:abc:0:2:draft", "publish_workflow production:abc:0:2:publish"}
+	if _, err := s.advance(context.Background(), "owner", &p); err != nil || !reflect.DeepEqual(calls, want) || p.Shots[0].Workflow != graph || p.Shots[0].Version != version {
+		t.Fatal(err, calls, p)
+	}
+}
