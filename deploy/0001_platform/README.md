@@ -38,7 +38,8 @@
    ```
 
 2. 服务提供者将[目录样例](0001_service.yaml)中的地址改为对平台网关可达的真实 `/mcp`。按[服务目录发布](../../../media_infra/docs/interface/service.md)用专属注册令牌提交，核对 `GET /api/mcp-catalog` 的 ID 和完整 URL。服务目录没有预览模式，下面的应用发布工具不会提交目录。AppSpec 中仅有地址仍不足以挂载工具。控制面按目录中的服务 ID、来源和路径匹配成功后才生成运行时代理地址。若先建了工作区，补发目录后需要重新加载 Agent 配置。内网或 HTTP 联调时，将规范化的完整来源加入网关的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。容器内的回环地址指向容器自身。
-3. 业务服务通过 `CATALOG_WORKFLOW_FILE` 映射主体到 Workflow 服务端凭据。它与 Agent 直接访问独立 Workflow 的授权分开管理。默认发布只挂载 `media-app`。若独立服务提供者已[发布 Workflow 目录](../../../media_workflow/deploy/0001_platform/0001_service.yaml)，并为每个相关工作区所有者提供可核验的**只读 OAuth**，才可启用直接访问。没有只读授权时保持默认配置，避免把可执行作业的凭据交给 Agent。
+3. 配置 `CATALOG_PLATFORM_FILE` 后，App 后端用上面同一份 owner 和 external_id 映射，通过 [Infra SDK](../../../media_infra/pkg/server-sdk/saas.go) 换取托管用户令牌并请求 `POST /_saas/media-workflow/catalog`。首次管理资产可早于第一次对话。此模式不读取 `CATALOG_WORKFLOW_FILE`，授权失败也不会回退直连。未配置平台连接时，独立模式仍可用静态配置。
+4. Workflow 提供者经 [ServiceSpec](../../../media_infra/docs/interface/service_spec.md) 独立登记。管理员为对应 App 的 `client_id` 批准实际 API 命令，给 Agent 单独批准只读操作。工作区当前所有者是同一个托管账号时，Agent 与 App 访问同一份 Workflow 资源。浏览器面板按当前 Infra 登录用户授权。
 
 ## 离线校验
 
@@ -70,12 +71,12 @@ go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/publish.go" --
 
 `--apply` 依次上传八份 Prompt，重新预览完整声明，成功后提交 AppSpec 并查询 `/apps/v1/spec/status`。不会启用 `prune`。若预览失败，已经上传的 Prompt 会保留，修正后可按相同内容重试。提交成功后检查各角色的 `blocked`、`up_to_date` 和工作区数量。
 
-只有在先前确认独立授权的情况下才设置 `MEDIA_WORKFLOW_ORIGIN`，并在预览和提交命令的目录参数前均加入 `--workflow-read-only`。该开关仅给 visual、editor 和 closeup 增加 Workflow 绑定，不会发起 OAuth、核查用户授权或把写权限凭据降级为只读。独立 `media-workflow` 不声明 `identify_caller`，必须与 Media App 使用不同来源。
+默认发布只绑定 `media-app`。批准 Workflow 只读访问后设置 `MEDIA_WORKFLOW_ORIGIN`，并在预览和提交命令的目录参数前均加入 `--workflow-read-only`。该开关只给 visual、editor 和 closeup 增加 MCP 绑定。Infra 运行策略与 Workflow 后端负责实际限权。`media-workflow` 不声明 `identify_caller`，必须与 Media App 自有 MCP 使用不同来源。
 
 ## 验收
 
 - 登录有主图的用户，要求制片核对商品并创建两镜草稿。核对返回的项目 ID、修订和主图，确认没有新 Job。MCP 的 `arguments.items` 每批 1 至 16 项，每项含 `input`。草稿写入还需稳定的 `request_key`。超时后先核对项目，相同请求才复用原键。
 - 检查 `tools/list` 没有 `review_production`，直接调用也必须失败。切换用户确认另一主体不能看到原有资产和项目。授权只读的主体不得创建草稿。
-- 在独立 Workflow 已启用的环境中撤销其 OAuth，确认直连查询失效。自有 Media App 的签名调用应继续有效。
+- 用托管用户通过 App 上传测试图，验证已绑定角色可读回，其他用户不可读。撤掉角色的 Workflow 绑定后再次查询应失败。独立的 App API 授权和自有 Media App 签名调用应继续有效。
 
 协议详见[应用接入](../../../media_infra/docs/interface/app.md)、[组合发布与回退](../../../media_infra/docs/interface/integration.md)和[MCP 身份与绑定](../../../media_infra/docs/interface/mcp.md)。

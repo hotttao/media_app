@@ -23,7 +23,7 @@
 | save_asset | definition_id、name、profile。更新须额外给 asset_id 和 expected_revision | 首次创建返回 asset_id、definition_id、name、profile、revision。仅可修改归属内的当前资料。不得换声明，旧修订写入失败 |
 | list_asset_definitions | 可选 after、limit | 通过工作流 MCP 获取有权使用的声明摘要。只返回标识、名称、根消息和摘要 |
 | describe_asset_definition | definition_id | 只读。按当前主体调用工作流 MCP 的 describe_definition，返回 `{definition_id,key,root_message,digest,fields:[{name,type,path,repeated}],truncated}`。name 是点分字段名，path 是 1 至 16 个 Protobuf 字段编号组成的数组。fields 允许空数组，最多 512 项，名称和类型合计最多 128 KiB。truncated 为真时不能推断其余字段不存在。无连接返回 workflow_unconfigured，缺少主体映射或授权失败返回 workflow_unauthorized，不可读或不存在返回 not_found，服务异常、声明 ID 不匹配或字段格式异常返回 workflow_unavailable。不返回凭据或描述符 |
-| list_assets | 可选 query、after、limit | 按名称子串过滤，按 ID 返回授权资产摘要及范围，含未分类项。有关联主图时附 cover_id |
+| list_assets | 可选 query、definition_id、scope_ids、unassigned、after、limit、page、by_name | 按名称子串、声明和范围过滤，返回授权资产摘要和全部直接归属。有关联主图时附 cover_id |
 | list_scopes | 可选 after、limit | 按 ID 返回授权范围，含无资产的范围。三个列表均默认 20，最大 50 |
 | get_asset | asset_id | 返回获授权的当前资料 |
 | create_scope | name | 返回 scope_id 和 name。同一归属重名不得生成两个对象 |
@@ -57,9 +57,11 @@
 
 连接只允许 HTTPS 或回环 HTTP。未指定文件时允许手填声明 ID。配置后缺少映射、授权失败、服务离线或声明不可读均拒绝新写入。`save_asset` 优先核对已提交的请求回执。无回执时在事务外经 `get_definition` 验证可读性，再在本地写锁下复查回执并提交。各自的令牌只由相应服务解释，不透传浏览器凭据。本次检查无法证明 profile 已符合全部 Protobuf 约束或资产已可执行。
 
-[独立资产库](../../../web/README.md)按每批最多 50 项读取摘要，本地筛选后每页展示 20 项。按可见声明键适配商品、虚拟人物与通用表单。输入类型不匹配的字段和其他扩展资料保留在 JSON 中。大规模检索需继续下推到服务端。资料和多个范围成员关系分项写入。部分失败时保留已保存的资产标识和归属，重试剩余项。
+[独立资产库](../../../web/README.md)每页请求 20 项，服务端先筛选再分页。按可见声明键适配商品、虚拟人物与通用表单。输入类型不匹配的字段和其他扩展资料保留在 JSON 中。资料和多个范围成员关系分项写入。部分失败时保留已保存的资产标识和归属，重试剩余项。
 
 ## 分类映射、借用与适用规则
+
+`list_assets` 默认按 ID 升序，传 `next_after` 作为下次的 `after`。资产库首页传从 1 起的 `page`，不可同时传 `after`，页大小默认 20、上限 50。页码模式可指定 `by_name=true` 按 PostgreSQL 中文 ICU 排序，再用 ID 稳定排序。此时 `next_after` 为空，通过 `counts.matched` 判断总页数。侧栏使用该主体全库的 `counts.all`、`counts.unassigned` 和 `counts.scopes`，无归属项的范围计数按零显示。多范围取并集，不能同时查询未分类。打开「范围与发现」后，规则编辑器独立读取完整候选目录，避免把首页当前页当作全部资产。
 
 在资产库侧栏打开「范围与发现」。先在「分类目录」创建体系中的上级和下级，例如电商 → 饮料 → 碳酸饮料。再用「范围规则」把目标范围映射到分类，按用途添加借用。进入「适用规则」，选择资产或已发布的工作流版本，添加并保存规则。最后在「候选检索」勾选范围，按相同用途及可选的目标实例查询。资产库首页的范围复选框仍然只筛选直接归属。
 
