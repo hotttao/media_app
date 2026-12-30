@@ -103,6 +103,14 @@ func workflowArgs(c *app.RequestContext, path string, cmd *servicepanel.Command)
 // Reject duplicate fields and unexpected keys even if their value is null.
 // In particular, creation and replacement cannot be selected by the JSON body.
 func decodeEdit(body []byte, update bool, dst *servicepanel.DraftEdit) bool {
+	fields := map[string]any{"name": &dst.Name, "nodes": &dst.Nodes, "request_key": &dst.RequestKey}
+	if update {
+		fields["expected_revision"] = &dst.ExpectedRevision
+	}
+	return decodeFields(body, fields)
+}
+
+func decodeFields(body []byte, fields map[string]any) bool {
 	if !json.Valid(body) || !utf8.Valid(body) {
 		return false
 	}
@@ -111,10 +119,6 @@ func decodeEdit(body []byte, update bool, dst *servicepanel.DraftEdit) bool {
 	first, err := dec.Token()
 	if err != nil || first != json.Delim('{') {
 		return false
-	}
-	fields := map[string]any{"name": &dst.Name, "nodes": &dst.Nodes, "request_key": &dst.RequestKey}
-	if update {
-		fields["expected_revision"] = &dst.ExpectedRevision
 	}
 	for dec.More() {
 		t, err := dec.Token()

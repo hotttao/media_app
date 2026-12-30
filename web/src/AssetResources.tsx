@@ -18,7 +18,14 @@ type Use = {
   revision: number;
   job_id?: string;
 };
-type Output = { resource_id: string; name: string; width: number; height: number; job_id?: string };
+type Output = {
+  resource_id: string;
+  name: string;
+  width: number;
+  height: number;
+  job_id?: string;
+  evidence_kind?: string;
+};
 type Edge = {
   job_id: string;
   node_key: string;
@@ -262,6 +269,7 @@ export function AssetResources({
                   <option value="">选择生成结果，或在下方输入资源 ID</option>
                   {outputs.map((r) => (
                     <option key={r.resource_id} value={r.resource_id}>
+                      {r.evidence_kind === "user_selection" ? "本人选图 · " : ""}
                       {r.name} · {r.width} × {r.height} · {r.resource_id.slice(0, 8)}
                     </option>
                   ))}
@@ -341,7 +349,14 @@ export function AssetResources({
           </div>
           {trace && (
             <div className="ma-block">
-              {!trace.edges.length && <p>没有可见的关联任务。</p>}
+              {trace.resources
+                .filter((r) => r.evidence_kind === "user_selection")
+                .map((r) => (
+                  <p key={r.resource_id}>
+                    本人选图 · 任务 {r.job_id} · 资源 {r.resource_id}
+                  </p>
+                ))}
+              {!trace.edges.length && <p>没有可见的输入输出关联边。</p>}
               {trace.edges.map((edge) => (
                 <div className="ma-path" key={[edge.job_id, edge.node_key, edge.input_port].join("/")}>
                   <strong>{edge.node_key}</strong> · 任务 {edge.job_id}

@@ -3,14 +3,120 @@
 
 openapi: 3.0.3
 info:
-    title: ServicePanelService API
-    description: |-
-        Same-origin product session required. Writes require Origin and a stable
-         request_key. Failures use Failure and HTTP 400/401/403/404/409/502/503.
-         A bundle is raw application/javascript. JSON revisions are safe integers.
-         Empty node/input/path arrays are meaningful and must not be omitted.
+    title: ""
     version: 0.0.1
 paths:
+    /api/app/desktop-images:
+        get:
+            tags:
+                - DesktopImageService
+            operationId: DesktopImageService_Options
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopOptions'
+    /api/app/desktop-images/jobs:
+        get:
+            tags:
+                - DesktopImageService
+            operationId: DesktopImageService_History
+            parameters:
+                - name: after
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopHistory'
+        post:
+            tags:
+                - DesktopImageService
+            operationId: DesktopImageService_Submit
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DesktopConfirmation'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopJob'
+    /api/app/desktop-images/jobs/{id}:
+        get:
+            tags:
+                - DesktopImageService
+            operationId: DesktopImageService_Get
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopJob'
+    /api/app/desktop-images/jobs/{id}/cancel:
+        post:
+            tags:
+                - DesktopImageService
+            operationId: DesktopImageService_Cancel
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DesktopDecision'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopJob'
+    /api/app/desktop-images/review:
+        post:
+            tags:
+                - DesktopImageService
+            operationId: DesktopImageService_Review
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DesktopDraft'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopReview'
     /api/app/service-panels/{service}:
         get:
             tags:
@@ -386,6 +492,8 @@ components:
                         type: string
                 output:
                     type: string
+                interactive_image:
+                    type: boolean
         CapabilityPage:
             type: object
             properties:
@@ -461,6 +569,114 @@ components:
                         $ref: '#/components/schemas/Field'
                 truncated:
                     type: boolean
+        DesktopConfirmation:
+            type: object
+            properties:
+                confirmation:
+                    type: string
+                confirmed:
+                    type: boolean
+        DesktopDecision:
+            type: object
+            properties:
+                confirmed:
+                    type: boolean
+        DesktopDraft:
+            type: object
+            properties:
+                prompt:
+                    type: string
+                images:
+                    type: array
+                    items:
+                        type: string
+                request_key:
+                    type: string
+        DesktopHistory:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesktopJob'
+                next_after:
+                    type: string
+        DesktopJob:
+            type: object
+            properties:
+                job_id:
+                    type: string
+                status:
+                    type: string
+                created_at:
+                    type: string
+                error:
+                    type: string
+                images:
+                    type: array
+                    items:
+                        type: string
+                result:
+                    $ref: '#/components/schemas/DesktopPicture'
+                read_only:
+                    type: boolean
+        DesktopOptions:
+            type: object
+            properties:
+                binding:
+                    type: string
+                definition_id:
+                    type: string
+                read_only:
+                    type: boolean
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesktopPicture'
+                next_after:
+                    type: string
+        DesktopPicture:
+            type: object
+            properties:
+                resource_id:
+                    type: string
+                definition_id:
+                    type: string
+                name:
+                    type: string
+                mime_type:
+                    type: string
+                width:
+                    type: integer
+                    format: int32
+                height:
+                    type: integer
+                    format: int32
+                size:
+                    type: integer
+                    format: int32
+                sha256:
+                    type: string
+                job_id:
+                    type: string
+                evidence_kind:
+                    type: string
+                content_base64:
+                    type: string
+                    format: bytes
+        DesktopReview:
+            type: object
+            properties:
+                binding:
+                    type: string
+                prompt:
+                    type: string
+                references:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesktopPicture'
+                confirmation:
+                    type: string
         Draft:
             type: object
             properties:
@@ -741,6 +957,8 @@ components:
                     type: string
                 port:
                     type: string
+                evidence_kind:
+                    type: string
         ResourcePage:
             type: object
             properties:
@@ -811,4 +1029,13 @@ components:
                 plan:
                     $ref: '#/components/schemas/Plan'
 tags:
+    - name: DesktopImageService
+      description: |-
+        These product-only routes use a same-origin user session. Neither panel
+         permissions nor agent credentials allow execution.
     - name: ServicePanelService
+      description: |-
+        Same-origin product session required. Writes require Origin and a stable
+         request_key. Failures use Failure and HTTP 400/401/403/404/409/502/503.
+         A bundle is raw application/javascript. JSON revisions are safe integers.
+         Empty node/input/path arrays are meaningful and must not be omitted.

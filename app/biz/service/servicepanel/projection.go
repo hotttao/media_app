@@ -26,6 +26,7 @@ type field struct {
 }
 
 type capability struct {
+	InteractiveImage  bool     `json:"interactive_image,omitempty"`
 	Key               string   `json:"key"`
 	Parameter         string   `json:"parameter,omitempty"`
 	Binding           string   `json:"binding,omitempty"`
@@ -76,6 +77,7 @@ type job struct {
 }
 
 type resource struct {
+	EvidenceKind string `json:"evidence_kind,omitempty"`
 	ResourceID   string `json:"resource_id"`
 	DefinitionID string `json:"definition_id"`
 	Name         string `json:"name"`

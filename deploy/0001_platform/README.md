@@ -61,6 +61,25 @@
 
 应用升级 SDK 时，在 `media_infra/pkg/panel-sdk` 运行 `npm ci` 和 `npm pack`，把对应版本的 tar 包复制到 `media_app/web/vendor`，更新依赖和锁文件后重新构建。仅更新兼容的 Workflow 插件时发布新版本并核准新摘要即可。回退也要以新版本号发布留存脚本，重新批准并刷新页面。
 
+## 启用桌面生图
+
+桌面生图使用 App 自己的页面和已有 SaaS 代理。完整流程可查阅[桌面交付时序](../../../media_infra/docs/ddd/workflow/0004-desktop-image/desktop-image.md)。本地单机操作与桌面设备接单独立。用户在 ChatGPT 网页自行发送、保存，最后在桌面端明确选择交付文件。
+
+1. 在同一托管用户下按 [Workflow 设备说明](../../../media_workflow/workflow/biz/workflow/runtime/README.md) 发布 `chatgpt.image`，绑定专用队列 `pull:chatgpt`，声明 `interactive_image=true`、`ports=["images"]`，输出类型为图片。为此队列单独配置桌面 Worker 凭据，留在对应桌面。App 不能指定浏览器、接收凭据或借用同名 Infra 普通用户。
+2. 在 Infra 的 `media-workflow` 服务策略中，对 `POST /api/catalog` 的 `apps[client_id]` 单独批准下列操作。部署时合并原批准项，不要覆盖资产和面板的授权。保持 Agent、私有 MCP 和插件操作清单原状。
+
+   | 用途 | 所需动作 |
+   |---|---|
+   | 识别设备能力、读取参考图和预览 | `list_workflow_capabilities`、`list_resources`、`get_resource` |
+   | 任务记录与结果 | `list_jobs`、`get_job` |
+   | 经本人确认提交与取消 | `invoke_workflow_capability`、`cancel_job` |
+   | 从结果打开工作流来源页 | 另按上节配置插件和 `trace_resource` |
+
+3. 使用应用账号登录后访问 `/#desktop-images`。填写 1 到 7500 字的提示词，可选择 0 至 4 个同声明的 PNG 或 JPEG 资源。每张最大 1 MiB、1200 万像素。按图号核对预览，再点“确认并提交任务”。服务端只保留当前产品会话最近一次核对内容，重新核对或登出会让旧的确认失效。提交未收到回执时留在原页面重试以复用请求键。页面刷新后应先看任务记录。
+4. 桌面未接单时任务保持等待。任务交付后用结果页的资源 ID 在同声明资产中选择“关联生成结果”。“本人选图”只表示本次任务收到了用户选定的图片。无法据此证明具体网站、账号或模型生成了它。取消任务不会撤回已交给网页的操作。
+
+[产品接口契约](../../idl/app/service_panel.proto)由现有脚本 `python3 tools/service_panel_contract.py` 生成 [OpenAPI](../../app/swagger/openapi.yaml)。可在 web 目录运行 `npm run build && node tests/desktop-images.browser.mjs`，使用本机替身和临时浏览器验证页面，不连接真实网站。
+
 ## 离线校验
 
 在 `media_app` 根目录运行。校验程序比对私有 MCP 示例、平台连接示例和 AppSpec 的应用 ID、服务名、完整地址，再用控制面的实际解析器、占位模型和模拟的 Prompt 第 1 版解析八个角色。下面的命令同时核对 Workflow 公共 ServiceSpec。仅检出 `media_app` 与 `media_infra` 时，可省略 `verify.go` 的最后一个 Workflow 文件参数。发布测试只使用本机临时 HTTP 服务。

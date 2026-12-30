@@ -31,7 +31,7 @@ func TestPanelRoutesMatchIDL(t *testing.T) {
 	h, _ := testWeb(t, true)
 	routes := map[string]bool{}
 	for _, r := range h.Routes() {
-		if strings.HasPrefix(r.Path, "/api/app/workflow") || strings.HasPrefix(r.Path, panelPath) {
+		if strings.HasPrefix(r.Path, "/api/app/workflow") || strings.HasPrefix(r.Path, panelPath) || strings.HasPrefix(r.Path, imagesPath) {
 			routes[r.Method+" "+r.Path] = true
 		}
 	}

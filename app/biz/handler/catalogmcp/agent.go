@@ -2,6 +2,7 @@ package catalogmcp
 
 import (
 	"context"
+	"crypto/sha256"
 	"io"
 	"mime"
 	"net/http"
@@ -20,17 +21,23 @@ func (a *webAPI) agentUser(c *app.RequestContext) (principal, bool) {
 }
 
 func (a *webAPI) productUser(c *app.RequestContext, expired string) (principal, bool) {
+	p, _, ok := a.productSession(c, expired)
+	return p, ok
+}
+
+func (a *webAPI) productSession(c *app.RequestContext, expired string) (principal, [32]byte, bool) {
 	key, ok := webOrigin(c, !c.IsGet())
 	if !ok {
-		return principal{}, false
+		return principal{}, [32]byte{}, false
 	}
 	if a.sessions != nil && len(c.Request.Header.PeekAll("Authorization")) == 0 {
-		if p, valid := a.sessions.lookup(c.Cookie(key), false); valid {
-			return p, true
+		raw := c.Cookie(key)
+		if p, valid := a.sessions.lookup(raw, false); valid {
+			return p, sha256.Sum256(raw), true
 		}
 	}
 	webError(c, 401, expired)
-	return principal{}, false
+	return principal{}, [32]byte{}, false
 }
 
 func (a *webAPI) me(_ context.Context, c *app.RequestContext) {

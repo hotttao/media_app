@@ -56,6 +56,7 @@ type Admit struct {
 }
 
 type Resource struct {
+	EvidenceKind string `json:"evidence_kind,omitempty"`
 	ResourceID   string `json:"resource_id"`
 	DefinitionID string `json:"definition_id"`
 	JobID        string `json:"job_id,omitempty"`

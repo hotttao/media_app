@@ -4,6 +4,7 @@ import {
   Clapperboard,
   FileCode2,
   FolderKanban,
+  ImagePlus,
   LogOut,
   ScanFace,
   Sparkles,
@@ -18,11 +19,13 @@ import type { Catalog, Session } from "./api";
 import { Projects } from "./pages/production/Projects";
 import { type Reference, destination, workflowHash } from "./pages/workflows/model";
 import "./pages/production/production.css";
+const DesktopImages = lazy(() => import("./pages/images/DesktopImages"));
 const WorkflowPanel = lazy(() => import("./pages/workflows/WorkflowPanel"));
 
 const Agent = lazy(() => import("./pages/agent/Agent"));
 const routes = [
   { id: "agent", label: "制片 Agent", icon: Sparkles },
+  { id: "desktop-images", label: "桌面生图", icon: ImagePlus },
   { id: "workflows", label: "工作流", icon: Workflow },
   { id: "assets", label: "资产库", icon: Boxes },
   { id: "production", label: "短片制片", icon: Clapperboard },
@@ -158,7 +161,19 @@ function Site({ api, session, logout }: { api: Catalog; session: Session; logout
           />
         </Suspense>
       )}
-      {workflow ? (
+      {current.id === "desktop-images" ? (
+        <Suspense fallback={<main className="pr-main">正在打开桌面生图…</main>}>
+          <DesktopImages
+            key={hash}
+            api={api}
+            id={id}
+            readOnly={session.read_only}
+            onDirtyChange={(value) => {
+              dirty.current = value;
+            }}
+          />
+        </Suspense>
+      ) : workflow ? (
         <Suspense fallback={<section className="pr-main">正在打开工作流…</section>}>
           <WorkflowPanel
             api={api}

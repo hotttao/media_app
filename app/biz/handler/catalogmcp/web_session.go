@@ -19,6 +19,7 @@ const (
 )
 
 type webSession struct {
+	review    *imageReview
 	principal principal
 	expires   time.Time
 }
