@@ -20,12 +20,21 @@ import (
 )
 
 const (
-	capability = "chatgpt.image"
-	binding    = "pull:chatgpt"
-	maxImages  = 4
-	maxPrompt  = 7500
-	pageSize   = 50
+	Manual    = "manual"
+	Auto      = "auto"
+	maxImages = 4
+	maxPrompt = 7500
+	pageSize  = 50
 )
+
+// Only the product chooses the capability and queue. Never forward the mode
+// as an image input or accept a client-selected binding.
+var methods = map[string]struct {
+	capability, binding, evidence string
+}{
+	Manual: {"chatgpt.image", "pull:chatgpt", "user_selection"},
+	Auto:   {"chatgpt.image.auto", "pull:chatgpt-auto", "worker_generated"},
+}
 
 type Workflow interface {
 	Call(context.Context, string, string, any, string, any) error
@@ -42,6 +51,7 @@ type Inputs struct {
 
 // Order lives only in the authenticated product session. File content is never retained.
 type Order struct {
+	Mode string
 	Inputs
 	Key        string
 	Definition string
@@ -67,6 +77,7 @@ type Page[T any] struct {
 }
 
 type Options struct {
+	Mode       string `json:"mode"`
 	Binding    string `json:"binding"`
 	Definition string `json:"definition_id"`
 	ReadOnly   bool   `json:"read_only"`
@@ -74,6 +85,7 @@ type Options struct {
 }
 
 type Review struct {
+	Mode         string  `json:"mode"`
 	Binding      string  `json:"binding"`
 	Prompt       string  `json:"prompt"`
 	References   []Image `json:"references"`
@@ -88,7 +100,11 @@ func validID(s string) bool {
 func invalid() error     { return catalog.Fail("invalid_input", nil) }
 func unavailable() error { return catalog.Fail("workflow_unavailable", nil) }
 
-func (s Service) signature(ctx context.Context, owner string) (string, error) {
+func (s Service) signature(ctx context.Context, owner, mode string) (string, error) {
+	m, ok := methods[mode]
+	if !ok {
+		return "", invalid()
+	}
 	var out struct {
 		Items []struct {
 			Key         string   `json:"key"`
@@ -98,6 +114,7 @@ func (s Service) signature(ctx context.Context, owner string) (string, error) {
 			Output      string   `json:"output"`
 			Video       string   `json:"video_definition_id"`
 			Interactive bool     `json:"interactive_image"`
+			Automatic   bool     `json:"automatic_image"`
 			Constraints struct {
 				Min      *int `json:"min_images"`
 				Max      int  `json:"max_images"`
@@ -106,12 +123,13 @@ func (s Service) signature(ctx context.Context, owner string) (string, error) {
 			} `json:"image_inputs"`
 		} `json:"items"`
 	}
-	if err := s.Workflow.Call(ctx, owner, "list_workflow_capabilities", map[string]any{"query": capability, "limit": 100}, "", &out); err != nil {
+	if err := s.Workflow.Call(ctx, owner, "list_workflow_capabilities", map[string]any{"query": m.capability, "limit": 100}, "", &out); err != nil {
 		return "", err
 	}
 	for _, v := range out.Items {
 		c := v.Constraints
-		if v.Key == capability && v.Binding == binding && v.Output == "image" && v.Video == "" && v.Interactive && validID(v.Definition) &&
+		if v.Key == m.capability && v.Binding == m.binding && v.Output == "image" && v.Video == "" &&
+			v.Interactive == (mode == Manual) && v.Automatic == (mode == Auto) && validID(v.Definition) &&
 			slices.Equal(v.Ports, []string{"images"}) && c.Min != nil && *c.Min == 0 && c.Max == maxImages && c.Required && c.Limit == maxPrompt {
 			return v.Definition, nil
 		}
@@ -124,11 +142,11 @@ func (i Image) valid() bool {
 		i.Width > 0 && i.Height > 0 && i.Width <= 12000000/i.Height
 }
 
-func (s Service) Options(ctx context.Context, owner, after string, readOnly bool) (Options, error) {
+func (s Service) Options(ctx context.Context, owner, mode, after string, readOnly bool) (Options, error) {
 	if after != "" && !validID(after) {
 		return Options{}, invalid()
 	}
-	def, err := s.signature(ctx, owner)
+	def, err := s.signature(ctx, owner, mode)
 	if err != nil {
 		return Options{}, err
 	}
@@ -139,7 +157,7 @@ func (s Service) Options(ctx context.Context, owner, after string, readOnly bool
 	if len(list.Items) > pageSize || list.Next != "" && (!validID(list.Next) || list.Next == after || len(list.Items) == 0 || list.Items[len(list.Items)-1].ID != list.Next) {
 		return Options{}, unavailable()
 	}
-	opt := Options{Binding: binding, Definition: def, ReadOnly: readOnly, Page: Page[Image]{Items: []Image{}, Next: list.Next}}
+	opt := Options{Mode: mode, Binding: methods[mode].binding, Definition: def, ReadOnly: readOnly, Page: Page[Image]{Items: []Image{}, Next: list.Next}}
 	for _, i := range list.Items {
 		if i.Definition == def && i.valid() {
 			i.Content = nil
@@ -179,7 +197,7 @@ func (s Service) verify(ctx context.Context, owner string, o *Order, preview boo
 			return nil, invalid()
 		}
 	}
-	def, err := s.signature(ctx, owner)
+	def, err := s.signature(ctx, owner, o.Mode)
 	if err != nil {
 		return nil, err
 	}
@@ -214,5 +232,5 @@ func (s Service) Prepare(ctx context.Context, owner string, o *Order) (Review, e
 	if err != nil {
 		return Review{}, err
 	}
-	return Review{Binding: binding, Prompt: o.Prompt, References: refs}, nil
+	return Review{Mode: o.Mode, Binding: methods[o.Mode].binding, Prompt: o.Prompt, References: refs}, nil
 }

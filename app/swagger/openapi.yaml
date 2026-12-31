@@ -16,6 +16,11 @@ paths:
                   in: query
                   schema:
                     type: string
+                - name: mode
+                  in: query
+                  description: manual (default) or auto. The selected capability must be available.
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -494,6 +499,8 @@ components:
                     type: string
                 interactive_image:
                     type: boolean
+                automatic_image:
+                    type: boolean
         CapabilityPage:
             type: object
             properties:
@@ -576,6 +583,9 @@ components:
                     type: string
                 confirmed:
                     type: boolean
+                mode:
+                    type: string
+                    description: Must match the review. Omission confirms manual only.
         DesktopDecision:
             type: object
             properties:
@@ -592,6 +602,9 @@ components:
                         type: string
                 request_key:
                     type: string
+                mode:
+                    type: string
+                    description: Omission selects manual. Automatic submission requires explicit auto.
         DesktopHistory:
             type: object
             properties:
@@ -620,6 +633,8 @@ components:
                     $ref: '#/components/schemas/DesktopPicture'
                 read_only:
                     type: boolean
+                mode:
+                    type: string
         DesktopOptions:
             type: object
             properties:
@@ -634,6 +649,8 @@ components:
                     items:
                         $ref: '#/components/schemas/DesktopPicture'
                 next_after:
+                    type: string
+                mode:
                     type: string
         DesktopPicture:
             type: object
@@ -676,6 +693,8 @@ components:
                     items:
                         $ref: '#/components/schemas/DesktopPicture'
                 confirmation:
+                    type: string
+                mode:
                     type: string
         Draft:
             type: object

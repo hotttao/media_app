@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"media_infra/control_plane/biz/domain/application"
-	"media_infra/control_plane/biz/domain/servicespec"
 )
 
 func read(path string) []byte {
@@ -43,8 +42,8 @@ func sampleOrigin(raw string) string {
 }
 
 func main() {
-	if len(os.Args) < 2 || len(os.Args) > 3 {
-		log.Fatal("usage: verify <platform sample directory> [workflow service YAML]")
+	if len(os.Args) != 2 {
+		log.Fatal("usage: verify <platform sample directory>")
 	}
 	dir := os.Args[1]
 	spec, err := application.Parse(read(filepath.Join(dir, "0002_app.yaml")), true)
@@ -72,16 +71,6 @@ func main() {
 		log.Fatal("private MCP must have its own origin")
 	}
 	fmt.Println("private", platform.ClientID, want["server"], app.URL)
-	if len(os.Args) == 3 {
-		svc, err := servicespec.Parse(read(os.Args[2]))
-		if err != nil {
-			log.Fatalf("%s: %v", os.Args[2], err)
-		}
-		if svc.ID != "media-workflow" || workflow.URL != svc.URL {
-			log.Fatal("public Workflow ServiceSpec must match the AppSpec binding")
-		}
-		fmt.Println("catalog", svc.ID, svc.URL)
-	}
 	available := []application.Resource{{ID: "provider", Name: "main-provider", Kind: "provider", Own: true}}
 	for id, agent := range spec.Spec.Agents {
 		_, local := agent.MCP["media-app"]

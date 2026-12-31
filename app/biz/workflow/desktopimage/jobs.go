@@ -9,6 +9,7 @@ import (
 )
 
 type Job struct {
+	Mode     string   `json:"mode"`
 	ReadOnly bool     `json:"read_only,omitempty"`
 	ID       string   `json:"job_id"`
 	Status   string   `json:"status"`
@@ -34,7 +35,17 @@ type upstreamJob struct {
 }
 
 func (j upstreamJob) project() (Job, bool) {
-	if !validID(j.ID) || !j.Direct || j.Name != capability || len(j.Steps) != 1 || j.Steps[0].Capability != capability || j.Steps[0].Binding != binding || len(j.Inputs) > maxImages {
+	if !validID(j.ID) || !j.Direct || len(j.Steps) != 1 || j.Steps[0].Capability != j.Name || len(j.Inputs) > maxImages {
+		return Job{}, false
+	}
+	var mode string
+	for name, m := range methods {
+		if j.Name == m.capability && j.Steps[0].Binding == m.binding {
+			mode = name
+			break
+		}
+	}
+	if mode == "" {
 		return Job{}, false
 	}
 	switch j.Status {
@@ -46,7 +57,7 @@ func (j upstreamJob) project() (Job, bool) {
 	default:
 		return Job{}, false
 	}
-	out := Job{ID: j.ID, Status: j.Status, Created: j.Created, Images: make([]string, len(j.Inputs))}
+	out := Job{Mode: mode, ID: j.ID, Status: j.Status, Created: j.Created, Images: make([]string, len(j.Inputs))}
 	for idx := range out.Images {
 		id := j.Inputs[fmt.Sprintf("image_%02d", idx+1)]
 		if !validID(id) {
@@ -66,12 +77,12 @@ func (s Service) Submit(ctx context.Context, owner string, o Order) (Job, error)
 		return Job{}, err
 	}
 	var j upstreamJob
-	err := s.Workflow.Call(ctx, owner, "invoke_workflow_capability", map[string]any{"capability": capability, "inputs": o.Inputs}, "desktop-image:"+o.Key, &j)
+	err := s.Workflow.Call(ctx, owner, "invoke_workflow_capability", map[string]any{"capability": methods[o.Mode].capability, "inputs": o.Inputs}, "desktop-image:"+o.Key, &j)
 	if err != nil {
 		return Job{}, err
 	}
 	out, ok := j.project()
-	if !ok || !slices.Equal(out.Images, o.Images) {
+	if !ok || out.Mode != o.Mode || !slices.Equal(out.Images, o.Images) {
 		return Job{}, unavailable()
 	}
 	return out, nil
@@ -114,7 +125,7 @@ func (s Service) Get(ctx context.Context, owner, id string) (Job, error) {
 		if err != nil {
 			return Job{}, err
 		}
-		if img.JobID != id || img.Evidence != "user_selection" {
+		if img.JobID != id || img.Evidence != methods[out.Mode].evidence {
 			return Job{}, catalog.Fail("evidence_unavailable", nil)
 		}
 		out.Result = &img
@@ -139,7 +150,7 @@ func (s Service) Cancel(ctx context.Context, owner, id string) (Job, error) {
 		return Job{}, err
 	}
 	out, ok := j.project()
-	if !ok || j.ID != id || j.Status != "cancelled" {
+	if !ok || out.Mode != prior.Mode || j.ID != id || j.Status != "cancelled" {
 		return Job{}, unavailable()
 	}
 	return out, nil

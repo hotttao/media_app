@@ -48,14 +48,14 @@
    - 内网或 HTTP 联调时，另将规范化的完整来源加入 Agent Gateway 的 `MCP_PROXY_PRIVATE_ORIGINS`。多个来源用逗号分隔。不要为此扩大 OAuth 探测的内网名单。容器内的回环地址指向容器自身。
 
 3. 配置 `CATALOG_PLATFORM_FILE` 后，App 后端用上面同一份 owner 和 external_id 映射，通过 [Infra SDK](../../../media_infra/pkg/server-sdk/saas.go) 换取托管用户令牌并请求 `POST /_saas/media-workflow/catalog`。首次管理资产可早于第一次对话。此模式不读取 `CATALOG_WORKFLOW_FILE`，授权失败也不会回退直连。未配置平台连接时，独立模式仍可用静态配置。
-4. Workflow 提供者经 [ServiceSpec](../../../media_infra/docs/interface/service_spec.md) 独立登记。管理员为对应 App 的 `client_id` 批准实际 API 命令，给 Agent 单独批准查询操作，制片建稿另行审批。工作区当前所有者是同一个托管账号时，Agent 与 App 访问同一份 Workflow 资源。Infra Web 面板按当前 Infra 登录用户授权，Media App 面板始终使用产品会话映射的托管用户。
+4. Workflow 提供者按 [ServiceSpec v2](../../../media_infra/docs/interface/service_spec.md) 独立发布。以发布状态中的 `current.digest` 确认生效，待审候选不能用于绑定。管理员为对应 App 的 `client_id` 批准实际 API 命令，给 Agent 单独批准查询操作，制片建稿另行审批。工作区当前所有者是同一个托管账号时，Agent 与 App 访问同一份 Workflow 资源。Infra Web 面板按当前 Infra 登录用户授权，Media App 面板始终使用产品会话映射的托管用户。
 
 ## 在产品内启用工作流
 
 先按 [ServiceSpec 接入标准](../../../media_infra/docs/interface/service_spec.md)发布 Workflow 面板。产品用户只登录 Media App，使用平台托管身份。两端不要求存在同名个人账号或建立个人绑定。
 
 1. App 使用 `-web` 指向独立构建的 `web/dist`，配置 `CATALOG_AUTH_FILE`、`CATALOG_PLATFORM_FILE` 和 `PANEL_TRUST_FILE`。把[只读面板许可样例](0004_panel_trust.example.json)复制到部署目录。将版本和全零占位值替换为已审核版本及该份脚本的 SHA-256 小写十六进制值。文件只允许运维人员修改，可设 0600。每次打开重新核验，未批准或上游停用时不可加载。
-2. 对于 `POST /api/catalog`，管理员在服务策略 `apps[client_id]` 允许本应用实际需要的查询。完整只读示例包括 `list_workflow_drafts`、`get_workflow_draft`、`list_definitions`、`describe_definition`、`list_workflow_capabilities`、`list_workflow_releases`、`get_workflow_release`、`list_jobs`、`get_job`、`list_resources`、`get_resource`、`trace_resource`。保留已有资产服务所需的独立批准项。
+2. 对于 `POST /api/catalog`，管理员以 `app` 来源和本应用实际的 `client_id` 批准所需查询。完整只读示例包括 `list_workflow_drafts`、`get_workflow_draft`、`list_definitions`、`describe_definition`、`list_workflow_capabilities`、`list_workflow_releases`、`get_workflow_release`、`list_jobs`、`get_job`、`list_resources`、`get_resource`、`trace_resource`。保留已有资产服务所需的独立批准项。
 3. 启用人工新建时，分别在许可文件和 Infra 应用策略中追加 `draft.create` 和 `create_workflow_draft`。允许保存已有图时，分别追加 `draft.save` 和 `save_workflow_draft`。产品或平台映射只读时两种写操作都拒绝。制片权限按下文的 AppSpec 绑定和独立角色策略审核。
 4. 登录后访问 `/#workflows` 查看列表或新建。用 `/#workflows/drafts/{workflow_id}` 打开已有草稿。用户进入制片对话前无需供给工作区。卡片按原 ID 重新读取，不能依据历史消息授予读取权限。
 
@@ -63,10 +63,16 @@
 
 ## 启用桌面生图
 
-桌面生图使用 App 自己的页面和已有 SaaS 代理。完整流程可查阅[桌面交付时序](../../../media_infra/docs/ddd/workflow/0004-desktop-image/desktop-image.md)。本地单机操作与桌面设备接单独立。用户在 ChatGPT 网页自行发送、保存，最后在桌面端明确选择交付文件。
+桌面生图使用 App 自己的页面和已有 SaaS 代理。完整流程可查阅[桌面交付时序](../../../media_infra/docs/ddd/workflow/0004-desktop-image/desktop-image.md)。本地单机操作与桌面设备接单独立。默认由用户在 ChatGPT 网页自行发送、保存并在桌面端选图。自动方式需用户在每次下单时明确确认，Worker 才会通过 image-use 把提示词和参考图发送到 ChatGPT，可能使用设备当前登录账号的额度。
 
-1. 在同一托管用户下按 [Workflow 设备说明](../../../media_workflow/workflow/biz/workflow/runtime/README.md) 发布 `chatgpt.image`，绑定专用队列 `pull:chatgpt`，声明 `interactive_image=true`、`ports=["images"]`，输出类型为图片。为此队列单独配置桌面 Worker 凭据，留在对应桌面。App 不能指定浏览器、接收凭据或借用同名 Infra 普通用户。
-2. 在 Infra 的 `media-workflow` 服务策略中，对 `POST /api/catalog` 的 `apps[client_id]` 单独批准下列操作。部署时合并原批准项，不要覆盖资产和面板的授权。保持 Agent、私有 MCP 和插件操作清单原状。
+1. 按 [Workflow 设备说明](../../../media_workflow/workflow/biz/workflow/runtime/README.md)在同一托管用户下发布所需能力。两种能力都使用 `ports=["images"]`，输出类型为图片。分别配置队列凭据并留在设备上。App 不能指定浏览器、接收设备凭据或借用同名 Infra 普通用户。
+
+   | 生成方式 | 能力 | 队列 | 声明 | 交付证据 |
+   |---|---|---|---|---|
+   | 手动选图（默认） | `chatgpt.image` | `pull:chatgpt` | `interactive_image=true` | `user_selection` |
+   | 自动生成 | `chatgpt.image.auto` | `pull:chatgpt-auto` | `automatic_image=true` | `worker_generated` |
+
+2. 在 Infra 的 `media-workflow` 服务策略中，按 `app` 来源、实际 `client_id` 和 `POST /api/catalog` 单独批准下列操作。部署时合并原批准项，不要覆盖资产和面板的授权。保持 Agent、私有 MCP 和插件操作清单原状。
 
    | 用途 | 所需动作 |
    |---|---|
@@ -75,19 +81,20 @@
    | 经本人确认提交与取消 | `invoke_workflow_capability`、`cancel_job` |
    | 从结果打开工作流来源页 | 另按上节配置插件和 `trace_resource` |
 
-3. 使用应用账号登录后访问 `/#desktop-images`。填写 1 到 7500 字的提示词，可选择 0 至 4 个同声明的 PNG 或 JPEG 资源。每张最大 1 MiB、1200 万像素。按图号核对预览，再点“确认并提交任务”。服务端只保留当前产品会话最近一次核对内容，重新核对或登出会让旧的确认失效。提交未收到回执时留在原页面重试以复用请求键。页面刷新后应先看任务记录。
-4. 桌面未接单时任务保持等待。任务交付后用结果页的资源 ID 在同声明资产中选择“关联生成结果”。“本人选图”只表示本次任务收到了用户选定的图片。无法据此证明具体网站、账号或模型生成了它。取消任务不会撤回已交给网页的操作。
+3. 使用应用账号登录后访问 `/#desktop-images`。填写 1 到 7500 字的提示词，可选择 0 至 4 个同声明的 PNG 或 JPEG 资源。每张最大 1 MiB、1200 万像素。按图号核对预览，手动模式点“确认并提交任务”，自动模式点“确认发送并自动生成”。更换模式后重新选择参考图并核对。服务端只保留当前产品会话最近一次核对内容，重新核对或登出会让旧的确认失效。提交未收到回执时留在原页面重试以复用请求键。页面刷新后应先看任务记录。
+4. 桌面未接单时任务保持等待。任务交付后用结果页的资源 ID 在同声明资产中选择“关联生成结果”。“本人选图”只表示本次任务收到了用户选定的图片。无法据此证明具体网站、账号或模型生成了它。“自动生成”表示 Worker 回传了该任务的生成结果。取消任务不会撤回已交给网页的操作。
+
+产品 API 默认使用 `manual`。要自动生成，先用 `GET /api/app/desktop-images?mode=auto` 查询可用能力及参考图，再向同一路径的 `/review` 提交 `mode: "auto"`、`prompt`、`images` 和 UUID 格式的 `request_key`。用户核对并确认后，向 `/jobs` 提交 `{"mode":"auto","confirmation":"<核对回执>","confirmed":true}`。两次请求的方式必须一致。未配置相应能力时停止下单，不会切换到其他方式。任务列表和详情均返回 `mode`。
 
 [产品接口契约](../../idl/app/service_panel.proto)由现有脚本 `python3 tools/service_panel_contract.py` 生成 [OpenAPI](../../app/swagger/openapi.yaml)。可在 web 目录运行 `npm run build && node tests/desktop-images.browser.mjs`，使用本机替身和临时浏览器验证页面，不连接真实网站。
 
 ## 离线校验
 
-在 `media_app` 根目录运行。校验程序比对私有 MCP 示例、平台连接示例和 AppSpec 的应用 ID、服务名、完整地址，再用控制面的实际解析器、占位模型和模拟的 Prompt 第 1 版解析八个角色。下面的命令同时核对 Workflow 公共 ServiceSpec。仅检出 `media_app` 与 `media_infra` 时，可省略 `verify.go` 的最后一个 Workflow 文件参数。发布测试只使用本机临时 HTTP 服务。
+在 `media_app` 根目录运行。校验程序比对私有 MCP 示例、平台连接示例和 AppSpec 的应用 ID、服务名、完整地址，再用控制面的实际解析器、占位模型和模拟的 Prompt 第 1 版解析八个角色。离线检查只使用应用样例，不读取 Workflow 仓库。发布测试只使用本机临时 HTTP 服务。
 
 ```sh
 export SAMPLE_DIR="$PWD/deploy/0001_platform"
-GOPROXY=off go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/verify.go" "$SAMPLE_DIR" \
-  "$PWD/../media_workflow/deploy/0001_platform/0001_service.yaml"
+GOPROXY=off go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/verify.go" "$SAMPLE_DIR"
 GOPROXY=off go -C ../media_infra/control_plane test -mod=readonly "$SAMPLE_DIR/publish.go" "$SAMPLE_DIR/publish_test.go"
 ```
 
@@ -111,7 +118,16 @@ go -C ../media_infra/control_plane run -mod=readonly "$SAMPLE_DIR/publish.go" --
 
 `--apply` 依次上传八份 Prompt，重新预览完整声明，成功后提交 AppSpec 并查询 `/apps/v1/spec/status`。不会启用 `prune`。若预览失败，已经上传的 Prompt 会保留，修正后可按相同内容重试。提交成功后检查各角色的 `blocked`、`up_to_date` 和工作区数量。
 
-默认发布只绑定 `media-app`。批准 Workflow 只读访问后设置 `MEDIA_WORKFLOW_ORIGIN`，并在预览和提交命令的目录参数前均加入 `--workflow-read-only`。该开关只给 visual、editor 和 closeup 增加 MCP 绑定。要让制片查询或新建工作流，设置相同的来源并单独加入 `--workflow-producer`。两个开关可组合，均不授予写权限。基础查询由 Infra 策略的 `agent` 批准。制片新建还需管理员为当前应用、角色和托管用户配置 `managed_agents`，例如 `[{"client_id":"media-app","agent":"producer","user_id":"<Infra 托管用户 ID>","operations":["create_workflow_draft"]}]`。不要将新建、覆盖、发布或执行放入基础列表。移除该条目可立即撤销后续请求的建稿权。Infra 运行策略与 Workflow 后端负责实际限权。`media-workflow` 不声明 `identify_caller`，必须与 Media App 自有 MCP 使用不同来源。
+### 可选的 Workflow 绑定
+
+默认只绑定 `media-app`，不查公共目录。若要选用 Workflow，在预览和提交时都把所需开关放在目录参数之前。
+
+- `--workflow-read-only` 绑定 visual、editor 和 closeup。
+- `--workflow-producer` 单独绑定 producer。两个开关可以组合。
+
+设置 `MEDIA_WORKFLOW_ORIGIN` 为 Workflow 的独立来源。按[绑定工作区并验收](../../../media_infra/docs/interface/service_spec.md#绑定工作区并验收)，通过发布进程的环境变量 `USER_TOKEN` 传入目标平台用户的短期令牌。不要把令牌写入模板、配置文件或命令参数。发布器只将该令牌用于同一平台的 `GET /api/mcp-catalog`。应用 Basic 凭据只用于 `/apps/v1/`。预览和提交每次均先确认目录中唯一的 `media-workflow` 记录的 URL 与 `$MEDIA_WORKFLOW_ORIGIN/mcp` 完全一致。目录不可读、重定向、登记缺失、重复或地址不符时停止，不上传 Prompt 或提交 AppSpec。
+
+开关只选择入口。`media-workflow` 不声明 `identify_caller`。管理员按 [v2 运行授权](../../../media_infra/docs/interface/service_spec.md#上线后调整运行授权)给 `agent` 批准通用查询，仅给指定的实际 `(client_id, producer, Infra 托管用户 ID)` 批准 `create_workflow_draft`。不要将新建、覆盖、发布或执行放入通用列表。撤权后平台停止签发对应权限，已发的短期凭据可持续至到期。最终以工具发现和实际调用为准。
 
 ## 验收
 

@@ -73,8 +73,9 @@ func config(path string) (deployment, error) {
 }
 
 type release struct {
-	spec    []byte
-	prompts map[string][]byte
+	spec        []byte
+	prompts     map[string][]byte
+	workflowURL string
 }
 
 func render(dir string, readers, producer bool) (release, error) {
@@ -101,7 +102,7 @@ func render(dir string, readers, producer bool) (release, error) {
 		return out, err
 	}
 	servers := in.Spec.Servers
-	if len(servers) != 2 || !servers["media-app"].Identify || servers["media-workflow"].Identify ||
+	if len(servers) != 2 || !servers["media-app"].Identify || servers["media-workflow"].URL == "" || servers["media-workflow"].Identify ||
 		len(servers["media-app"].Headers)+len(servers["media-workflow"].Headers) > 0 {
 		return out, errors.New("unexpected MCP credentials or caller policy")
 	}
@@ -111,7 +112,8 @@ func render(dir string, readers, producer bool) (release, error) {
 	mcp["media-app"] = map[string]any{"url": app + "/mcp", "identify_caller": true}
 	delete(mcp, "media-workflow")
 	if workflow {
-		mcp["media-workflow"] = map[string]any{"url": remote + "/mcp"}
+		out.workflowURL = remote + "/mcp"
+		mcp["media-workflow"] = map[string]any{"url": out.workflowURL}
 	}
 	out.prompts = map[string][]byte{}
 	for name, a := range in.Spec.Agents {
@@ -142,8 +144,59 @@ func render(dir string, readers, producer bool) (release, error) {
 	return out, err
 }
 
+// The public catalog requires a user session. Keep the application's Basic
+// credentials confined to /apps/v1 and never print the catalog response.
+func checkCatalog(client *http.Client, base, id, endpoint string) error {
+	token := os.Getenv("USER_TOKEN")
+	if token == "" || strings.ContainsAny(token, " \t\r\n") {
+		return errors.New("set USER_TOKEN to a platform user token to verify the MCP catalog")
+	}
+	req, err := http.NewRequest(http.MethodGet, base+"/api/mcp-catalog", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("GET /api/mcp-catalog: HTTP %d", resp.StatusCode)
+	}
+	const limit = 4 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return err
+	}
+	var entries []struct{ ID, URL string }
+	if len(body) > limit || json.Unmarshal(body, &entries) != nil {
+		return errors.New("invalid MCP catalog response")
+	}
+	found := false
+	for _, entry := range entries {
+		if entry.ID != id {
+			continue
+		}
+		if found || entry.URL != endpoint {
+			return fmt.Errorf("MCP catalog must contain a unique %s entry at %s", id, endpoint)
+		}
+		found = true
+	}
+	if !found {
+		return fmt.Errorf("MCP catalog is missing %s", id)
+	}
+	return nil
+}
+
 func (d deployment) publish(r release, apply bool) error {
 	client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if r.workflowURL != "" {
+		if err := checkCatalog(client, d.Base, "media-workflow", r.workflowURL); err != nil {
+			return err
+		}
+	}
 	send := func(path string, body []byte) error {
 		method := "PUT"
 		if body == nil {

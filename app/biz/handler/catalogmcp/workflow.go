@@ -110,7 +110,7 @@ func decodeEdit(body []byte, update bool, dst *servicepanel.DraftEdit) bool {
 	return decodeFields(body, fields)
 }
 
-func decodeFields(body []byte, fields map[string]any) bool {
+func decodeFields(body []byte, fields map[string]any, optional ...string) bool {
 	if !json.Valid(body) || !utf8.Valid(body) {
 		return false
 	}
@@ -126,6 +126,9 @@ func decodeFields(body []byte, fields map[string]any) bool {
 		if err != nil || !ok || fields[key] == nil || dec.Decode(fields[key]) != nil {
 			return false
 		}
+		delete(fields, key)
+	}
+	for _, key := range optional {
 		delete(fields, key)
 	}
 	return len(fields) == 0

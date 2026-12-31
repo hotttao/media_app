@@ -23,7 +23,7 @@ const states: Record<string, string> = {
   cancelled: "已取消",
 };
 const errors: Record<string, string> = {
-  desktop_not_configured: "尚未发现已发布的 ChatGPT 交互式生图能力。请检查当前用户的设备队列与能力声明。",
+  desktop_not_configured: "当前方式尚未配置。请切换生成方式，或核对已发布的能力和设备队列。",
   workflow_unconfigured: "当前账号尚未连接 Infra。",
   workflow_unauthorized: "当前账号没有相应的 Workflow 权限。",
   forbidden: "当前账号不可执行此操作。",
@@ -31,7 +31,7 @@ const errors: Record<string, string> = {
   request_conflict: "请求内容已变化，请重新核对。",
   definition_mismatch: "参考图的类型与当前能力不一致，请刷新后重新选择。",
   resource_unavailable: "无法读取参考图，请重新选择。",
-  evidence_unavailable: "未能核实本人选图记录，结果暂不展示。",
+  evidence_unavailable: "交付记录与任务不符，结果暂不展示。",
   not_found: "找不到此桌面任务，或你无权查看。",
   invalid_input: "请检查提示词和所选参考图。",
   job_not_cancellable: "任务已结束，请刷新状态。",
@@ -51,9 +51,12 @@ type Picture = {
   content_base64?: string;
 };
 type Page<T> = { items: T[]; next_after?: string };
-type Options = Page<Picture> & { binding: string; definition_id: string; read_only: boolean };
-type Review = { confirmation: string; prompt: string; binding: string; references: Picture[] };
+type Mode = "manual" | "auto";
+const modes = { manual: "手动选图", auto: "自动生成" } as const;
+type Options = Page<Picture> & { mode: Mode; binding: string; definition_id: string; read_only: boolean };
+type Review = { mode: Mode; confirmation: string; prompt: string; binding: string; references: Picture[] };
 type Job = {
+  mode: Mode;
   read_only?: boolean;
   job_id: string;
   created_at: string;
@@ -132,7 +135,9 @@ function History({ api }: { api: Catalog }) {
       {list?.items.map((j) => (
         <a key={j.job_id} className="di-entry" href={`#desktop-images/${j.job_id}`}>
           <div>
-            <strong>{states[j.status]}</strong>
+            <strong>
+              {modes[j.mode]} · {states[j.status]}
+            </strong>
             <small>
               {j.images.length ? `${j.images.length} 张参考图` : "文生图"} · {j.job_id.slice(0, 8)}
             </small>
@@ -158,6 +163,7 @@ function History({ api }: { api: Catalog }) {
 }
 
 function Compose({ api, readOnly, onDirtyChange }: Props) {
+  const [mode, setMode] = useState<Mode>("manual");
   const [options, setOptions] = useState<Options>();
   const [selected, choose] = useState<Picture[]>([]);
   const [text, setText] = useState("");
@@ -172,14 +178,19 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
     const ctl = new AbortController();
     wait(true);
     setError("");
+    const query = new URLSearchParams();
+    if (mode === "auto") query.set("mode", mode);
+    if (next) query.set("after", next);
     api
-      .app<Options>(base + (next ? `?after=${next}` : ""), "GET", undefined, ctl.signal)
-      .then((v) =>
+      .app<Options>(base + (query.size ? `?${query}` : ""), "GET", undefined, ctl.signal)
+      .then((v) => {
+        if (ctl.signal.aborted) return;
+        if (v.mode !== mode) throw new Error("desktop_not_configured");
         setOptions((old) => ({
           ...v,
           items: next && old?.definition_id === v.definition_id ? [...old.items, ...v.items] : v.items,
-        })),
-      )
+        }));
+      })
       .catch((e) => {
         if (!ctl.signal.aborted) setError(explain(e));
       })
@@ -187,10 +198,20 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
         if (!ctl.signal.aborted) wait(false);
       });
     return () => ctl.abort();
-  }, [api, next, refresh]);
+  }, [api, mode, next, refresh]);
   function update(items: Picture[]) {
     choose(items);
     onDirtyChange(!!text || !!items.length);
+  }
+  function changeMode(value: Mode) {
+    if (busy || mode === value) return;
+    setMode(value);
+    setOptions(undefined);
+    setNext("");
+    selectRef("");
+    update([]);
+    setReview(undefined);
+    setError("");
   }
   function move(index: number, delta: number) {
     const items = selected.slice();
@@ -207,18 +228,20 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
       if (review) {
         const job = await api.app<Job>(`${base}/jobs`, "POST", {
           confirmation: review.confirmation,
+          ...(review.mode === "auto" && { mode: review.mode }),
           confirmed: true,
         });
         onDirtyChange(false);
         location.hash = `desktop-images/${job.job_id}`;
       } else {
-        setReview(
-          await api.app<Review>(`${base}/review`, "POST", {
-            prompt: text,
-            images: selected.map((p) => p.resource_id),
-            request_key: crypto.randomUUID(),
-          }),
-        );
+        const draft = await api.app<Review>(`${base}/review`, "POST", {
+          ...(mode === "auto" && { mode }),
+          prompt: text,
+          images: selected.map((p) => p.resource_id),
+          request_key: crypto.randomUUID(),
+        });
+        if (draft.mode !== mode || draft.binding !== options.binding) throw new Error("review_expired");
+        setReview(draft);
       }
     } catch (e) {
       setError(explain(e));
@@ -235,6 +258,22 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
           {options?.binding ?? "桌面队列"}
         </span>
       </div>
+      {!review && (
+        <div className="pr-row">
+          {(["manual", "auto"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="ma-secondary"
+              aria-pressed={mode === value}
+              disabled={busy}
+              onClick={() => changeMode(value)}
+            >
+              {modes[value]}
+            </button>
+          ))}
+        </div>
+      )}
       {options && !writable && <p className="pr-tip">当前账号为只读，可查看已有任务。</p>}
       {review ? (
         <div className="pr-stack">
@@ -249,12 +288,26 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
             ))}
           </div>
           <p className="pr-tip">
-            将提示词和 {review.references.length} 张参考图发送到 {review.binding}。请在 Media Desktop
-            核对目标浏览器和账号，亲自在 ChatGPT 网页提交、保存，再选图交付。网页可能使用你的额度。
+            {review.mode === "auto" ? (
+              <>
+                确认后，Worker 将通过 image-use 把以上提示词和 {review.references.length} 张参考图自动发送到
+                ChatGPT，使用设备上已登录账号的额度，并将生成结果回传到当前任务。提交后无法撤回已发送的内容。
+              </>
+            ) : (
+              <>
+                将提示词和 {review.references.length} 张参考图发送到 {review.binding}。请在 Media Desktop
+                核对目标浏览器和账号，亲自在 ChatGPT 网页提交、保存，再选图交付。网页可能使用你的额度。
+              </>
+            )}
           </p>
         </div>
       ) : options ? (
         <div className="pr-stack">
+          {mode === "auto" && (
+            <p className="pr-tip">
+              预览后仍需确认。确认后，Worker 会自动向 ChatGPT 提交内容并回传图片，可能消耗账号额度。
+            </p>
+          )}
           <label>
             提示词
             <textarea
@@ -284,7 +337,11 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
                 <option value="">选择已登记的 PNG 或 JPEG</option>
                 {options.items.map((p) => (
                   <option key={p.resource_id} value={p.resource_id}>
-                    {p.evidence_kind === "user_selection" ? "本人选图 · " : ""}
+                    {p.evidence_kind === "user_selection"
+                      ? "本人选图 · "
+                      : p.evidence_kind === "worker_generated"
+                        ? "自动生成 · "
+                        : ""}
                     {p.name} · {p.width} × {p.height} · {p.resource_id.slice(0, 8)}
                   </option>
                 ))}
@@ -382,7 +439,7 @@ function Compose({ api, readOnly, onDirtyChange }: Props) {
             disabled={busy || count > 7500 || !text.trim()}
             onClick={proceed}
           >
-            {review ? "确认并提交任务" : "预览与核对"}
+            {review ? (review.mode === "auto" ? "确认发送并自动生成" : "确认并提交任务") : "预览与核对"}
             <ChevronRight />
           </button>
         )}
@@ -453,7 +510,9 @@ function Result({ api, id, readOnly }: Props) {
           刷新状态
         </button>
       </div>
-      <small>任务 ID　{id}</small>
+      <small>
+        {job && `${modes[job.mode]} · `}任务 ID　{id}
+      </small>
       {cancelError && job && ["waiting", "running", "paused"].includes(job.status) && (
         <p role="alert" className="pr-error">
           {cancelError}
@@ -468,29 +527,36 @@ function Result({ api, id, readOnly }: Props) {
         <>
           {(job.status === "waiting" || job.status === "running") && (
             <p className="pr-tip">
-              请在 Media Desktop 启用接单，核对浏览器后由本人完成网页创作。此页会自动刷新。
+              {job.mode === "auto"
+                ? "Worker 接单后会自动生成并回传图片。此页会自动刷新，请勿重复提交。"
+                : "请在 Media Desktop 启用接单，核对浏览器后由本人完成网页创作。此页会自动刷新。"}
             </p>
           )}
           {job.status === "paused" && (
             <p className="pr-tip">任务已暂停。请在桌面核对原操作，避免重复发送。</p>
           )}
-          {job.result && job.result.evidence_kind === "user_selection" && (
-            <>
-              <Preview picture={job.result} alt="本人选图" />
-              <p>工作流已接收你选定的图片。此记录只确认选图，无法证明图片由哪个网站或模型生成。</p>
-              <div className="pr-row">
-                <a href={`#workflows/resources/${job.result.resource_id}`}>
-                  查看资源来源
-                  <ChevronRight />
-                </a>
-                <a href="#assets">
-                  前往资产库
-                  <ChevronRight />
-                </a>
-              </div>
-              <small>入库时，在同一声明的资产里选择“关联生成结果”，按上方资源 ID 核对。</small>
-            </>
-          )}
+          {job.result &&
+            job.result.evidence_kind === (job.mode === "auto" ? "worker_generated" : "user_selection") && (
+              <>
+                <Preview picture={job.result} alt={job.mode === "auto" ? "自动生成" : "本人选图"} />
+                {job.mode === "auto" ? (
+                  <p>Worker 已自动回传这张图片。请核对结果后再关联资产。</p>
+                ) : (
+                  <p>工作流已接收你选定的图片。此记录只确认选图，无法证明图片由哪个网站或模型生成。</p>
+                )}
+                <div className="pr-row">
+                  <a href={`#workflows/resources/${job.result.resource_id}`}>
+                    查看资源来源
+                    <ChevronRight />
+                  </a>
+                  <a href="#assets">
+                    前往资产库
+                    <ChevronRight />
+                  </a>
+                </div>
+                <small>入库时，在同一声明的资产里选择“关联生成结果”，按上方资源 ID 核对。</small>
+              </>
+            )}
           {job.images.map((ref, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: repeated references have distinct immutable job input positions.
             <a key={`${ref}-${i}`} href={`#workflows/resources/${ref}`}>
@@ -516,7 +582,7 @@ export default function DesktopImages(props: Props) {
       <header className="pr-title">
         <div>
           <h1>桌面生图</h1>
-          <p>准备提示词和参考图，在自己的浏览器中完成 ChatGPT 网页创作。</p>
+          <p>默认由你在 ChatGPT 网页创作并选图，也可单次授权 Worker 自动生成。</p>
         </div>
         {props.id && (
           <a href="#desktop-images">

@@ -269,7 +269,11 @@ export function AssetResources({
                   <option value="">选择生成结果，或在下方输入资源 ID</option>
                   {outputs.map((r) => (
                     <option key={r.resource_id} value={r.resource_id}>
-                      {r.evidence_kind === "user_selection" ? "本人选图 · " : ""}
+                      {r.evidence_kind === "user_selection"
+                        ? "本人选图 · "
+                        : r.evidence_kind === "worker_generated"
+                          ? "自动生成 · "
+                          : ""}
                       {r.name} · {r.width} × {r.height} · {r.resource_id.slice(0, 8)}
                     </option>
                   ))}
@@ -350,10 +354,11 @@ export function AssetResources({
           {trace && (
             <div className="ma-block">
               {trace.resources
-                .filter((r) => r.evidence_kind === "user_selection")
+                .filter((r) => r.evidence_kind === "user_selection" || r.evidence_kind === "worker_generated")
                 .map((r) => (
                   <p key={r.resource_id}>
-                    本人选图 · 任务 {r.job_id} · 资源 {r.resource_id}
+                    {r.evidence_kind === "user_selection" ? "本人选图" : "自动生成"} · 任务 {r.job_id} · 资源{" "}
+                    {r.resource_id}
                   </p>
                 ))}
               {!trace.edges.length && <p>没有可见的输入输出关联边。</p>}

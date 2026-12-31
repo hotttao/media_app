@@ -86,7 +86,7 @@ service ServicePanelService {
 // These product-only routes use a same-origin user session. Neither panel
 // permissions nor agent credentials allow execution.
 service DesktopImageService {
-  rpc Options(DesktopPageRequest) returns (DesktopOptions) {
+  rpc Options(DesktopOptionsRequest) returns (DesktopOptions) {
     option (google.api.http) = {get: "/api/app/desktop-images"};
     option (api.get) = "/api/app/desktop-images";
   }
@@ -112,6 +112,12 @@ service DesktopImageService {
   }
 }
 
+message DesktopOptionsRequest {
+  optional string after = 1 [(api.query) = "after"];
+  // manual (default) or auto. The selected capability must be available.
+  optional string mode = 2 [(api.query) = "mode"];
+}
+
 message DesktopPageRequest {
   optional string after = 1 [(api.query) = "after"];
 }
@@ -120,6 +126,8 @@ message DesktopDraft {
   string prompt = 1;
   repeated string images = 2;
   string request_key = 3 [json_name = "request_key"];
+  // Omission selects manual. Automatic submission requires explicit auto.
+  optional string mode = 4;
 }
 
 message DesktopOptions {
@@ -128,6 +136,7 @@ message DesktopOptions {
   bool read_only = 3 [json_name = "read_only"];
   repeated DesktopPicture items = 4;
   optional string next_after = 5 [json_name = "next_after"];
+  string mode = 6;
 }
 
 message DesktopPicture {
@@ -149,11 +158,14 @@ message DesktopReview {
   string prompt = 2;
   repeated DesktopPicture references = 3;
   string confirmation = 4;
+  string mode = 5;
 }
 
 message DesktopConfirmation {
   string confirmation = 1;
   bool confirmed = 2;
+  // Must match the review. Omission confirms manual only.
+  optional string mode = 3;
 }
 
 message DesktopCancel {
@@ -173,6 +185,7 @@ message DesktopJob {
   repeated string images = 5;
   optional DesktopPicture result = 6;
   optional bool read_only = 7 [json_name = "read_only"];
+  string mode = 8;
 }
 
 message DesktopHistory {
@@ -300,6 +313,7 @@ message Capability {
   repeated string ports = 6;
   optional string output = 7;
   optional bool interactive_image = 8 [json_name = "interactive_image"];
+  optional bool automatic_image = 9 [json_name = "automatic_image"];
 }
 
 message Release {

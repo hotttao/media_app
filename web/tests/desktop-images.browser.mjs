@@ -20,8 +20,16 @@ const photo = (resource_id) => ({
   height: 1,
   content_base64: pixel,
 });
-const job = { job_id: id, status: "waiting", images: [two, one], created_at: "2026-12-30T09:00:00Z" };
+const job = {
+  mode: "manual",
+  job_id: id,
+  status: "waiting",
+  images: [two, one],
+  created_at: "2026-12-30T09:00:00Z",
+};
+const autoJob = { ...job, mode: "auto", job_id: two, images: [] };
 const requests = [];
+const options = [];
 let status = "waiting";
 let readOnly = false;
 const errors = [];
@@ -38,35 +46,46 @@ try {
     const payload = req.postDataJSON();
     const json = (v) => route.fulfill({ json: v });
     if (path === "/api/session") return json({ owner: "test", read_only: readOnly });
-    if (path === base)
+    if (path === base) {
+      options.push(url.search);
+      const mode = url.searchParams.get("mode") ?? "manual";
       return json({
-        binding: "pull:chatgpt",
+        mode,
+        binding: mode === "auto" ? "pull:chatgpt-auto" : "pull:chatgpt",
         definition_id: id,
         items: [photo(one), photo(two)],
         read_only: readOnly,
       });
+    }
     if (path === `${base}/jobs` && req.method() === "GET")
-      return json({ items: requests.length > 1 ? [job] : [] });
+      return json({ items: requests.length > 5 ? [autoJob, job] : requests.length > 1 ? [job] : [] });
     if (path === `${base}/review`) {
       requests.push(payload);
       return json({
         prompt: payload.prompt,
         references: payload.images.map(photo),
-        binding: "pull:chatgpt",
-        confirmation: "review-1",
+        mode: payload.mode ?? "manual",
+        binding: payload.mode === "auto" ? "pull:chatgpt-auto" : "pull:chatgpt",
+        confirmation: `review-${requests.length}`,
       });
     }
     if (path === `${base}/jobs` && req.method() === "POST") {
       requests.push(payload);
       if (requests.length === 2)
         return route.fulfill({ status: 503, json: { code: "workflow_unavailable" } });
-      return json(job);
+      return json(payload.mode === "auto" ? autoJob : job);
     }
     if (path === `${base}/jobs/${id}`)
       return json({
         ...job,
         status,
         result: status === "succeeded" ? { ...photo(id), evidence_kind: "user_selection" } : undefined,
+      });
+    if (path === `${base}/jobs/${two}`)
+      return json({
+        ...autoJob,
+        status: "succeeded",
+        result: { ...photo(one), evidence_kind: "worker_generated" },
       });
     errors.push(path);
     return route.fulfill({ status: 404, json: { code: "not_found" } });
@@ -101,6 +120,30 @@ try {
   );
   await page.setViewportSize({ width: 390, height: 840 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await page.getByRole("link", { name: "返回创作" }).click();
+  await button("自动生成").click();
+  await prompt.fill("一束海棠花");
+  await button("预览与核对").click();
+  await page.getByText(/通过 image-use/).waitFor();
+  assert.equal(requests.length, 4);
+  assert.equal(requests[3].mode, "auto");
+  assert.deepEqual(requests[3].images, []);
+  assert.equal(await button("手动选图").count(), 0);
+  await button("返回修改").click();
+  await button("手动选图").click();
+  await button("自动生成").click();
+  await button("预览与核对").click();
+  await page.getByText(/通过 image-use/).waitFor();
+  assert.notEqual(requests[3].request_key, requests[4].request_key);
+  assert.deepEqual(options, ["", "", "?mode=auto", "", "?mode=auto"]);
+  await button("确认发送并自动生成").click();
+  await page.getByRole("img", { name: "自动生成" }).waitFor();
+  assert.deepEqual(requests[5], { confirmed: true, mode: "auto", confirmation: "review-5" });
+  assert.equal(await page.getByText(/无法证明图片由/).count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await button("刷新").click();
+  await page.getByRole("link", { name: /自动生成 · 等待桌面接单/ }).waitFor();
+  await page.getByRole("link", { name: /手动选图 · 等待桌面接单/ }).waitFor();
   readOnly = true;
   await page.goto(`${home}#desktop-images`);
   await page.reload();

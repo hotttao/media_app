@@ -27,6 +27,7 @@ type field struct {
 
 type capability struct {
 	InteractiveImage  bool     `json:"interactive_image,omitempty"`
+	AutomaticImage    bool     `json:"automatic_image,omitempty"`
 	Key               string   `json:"key"`
 	Parameter         string   `json:"parameter,omitempty"`
 	Binding           string   `json:"binding,omitempty"`

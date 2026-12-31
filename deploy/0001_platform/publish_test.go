@@ -18,6 +18,7 @@ import (
 
 func TestPublish(t *testing.T) {
 	dir := os.Getenv("SAMPLE_DIR")
+	t.Setenv("USER_TOKEN", "")
 	t.Setenv("MCP_PROXY_PRIVATE_ORIGINS", "http://media-app:18094,http://other:8100")
 	if !origin("http://127.0.0.1:18000") || origin("http://media-app:18094") || !mcpOrigin("http://media-app:18094") || mcpOrigin("http://media-app:1809") || mcpOrigin("http://other:8100/mcp") {
 		t.Fatal("platform and gateway origins must use separate policies")
@@ -44,6 +45,9 @@ func TestPublish(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if release.workflowURL != spec.Spec.Servers["media-workflow"].URL {
+				t.Fatal("catalog check must match the rendered endpoint")
+			}
 			for id, a := range spec.Spec.Agents {
 				_, bound := a.MCP["media-workflow"]
 				want := id == "producer" && producer || readers && slices.Contains([]string{"visual", "editor", "closeup"}, id)
@@ -65,12 +69,27 @@ func TestPublish(t *testing.T) {
 		t.Fatal("unsafe default bindings")
 	}
 	var calls []string
+	const catalog = "GET /api/mcp-catalog"
+	const good = `[{"id":"other"},{"id":"media-workflow","url":"https://workflow.example.org/mcp","label":"Workflow"}]`
+	status, response := http.StatusOK, good
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := r.Method + " " + r.URL.RequestURI()
+		calls = append(calls, call)
+		if call == catalog {
+			if r.Header.Get("Authorization") != "Bearer test-user" {
+				t.Error("catalog requires only the user token")
+			}
+			if status == http.StatusFound {
+				w.Header().Set("Location", "/redirect")
+			}
+			w.WriteHeader(status)
+			io.WriteString(w, response)
+			return
+		}
 		user, secret, ok := r.BasicAuth()
 		if !ok || user != "media" || secret != "test-secret" {
 			t.Error("missing Basic")
 		}
-		calls = append(calls, r.Method+" "+r.URL.RequestURI())
 		b, _ := io.ReadAll(r.Body)
 		switch {
 		case r.URL.Path == "/apps/v1/spec":
@@ -108,5 +127,37 @@ func TestPublish(t *testing.T) {
 	calls = nil
 	if err := d.publish(r, true); err != nil || len(calls) != 11 || !slices.Equal(calls[8:], []string{preview, "PUT /apps/v1/spec", "GET /apps/v1/spec/status"}) {
 		t.Fatalf("unexpected apply %v %v", calls, err)
+	}
+	calls = nil
+	if err := d.publish(remote, true); err == nil || len(calls) != 0 {
+		t.Fatal("Workflow publication must require a user token before any request")
+	}
+	t.Setenv("USER_TOKEN", "test-user")
+	if err := d.publish(remote, false); err != nil || !slices.Equal(calls, []string{catalog, preview}) {
+		t.Fatalf("unexpected Workflow preview %v %v", calls, err)
+	}
+	calls = nil
+	if err := d.publish(remote, true); err != nil || len(calls) != 12 || calls[0] != catalog || calls[10] != "PUT /apps/v1/spec" {
+		t.Fatalf("unexpected Workflow apply %v %v", calls, err)
+	}
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"wrong ID", 200, `[{"id":"other","url":"https://workflow.example.org/mcp"}]`},
+		{"wrong path", 200, `[{"id":"media-workflow","url":"https://workflow.example.org/mcp/v2"}]`},
+		{"duplicate ID", 200, good[:len(good)-1] + "," + good[1:]},
+		{"invalid body", 200, good + " test-user"},
+		{"redirect", 302, good},
+		{"denied", 403, "test-user"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls, status, response = nil, tc.status, tc.body
+			err := d.publish(remote, true)
+			if err == nil || strings.Contains(err.Error(), "test-user") || !slices.Equal(calls, []string{catalog}) {
+				t.Errorf("expected safe failure before publishing prompts and spec, got %v", calls)
+			}
+		})
 	}
 }

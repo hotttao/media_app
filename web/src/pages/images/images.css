@@ -7,6 +7,11 @@
 .di-main .pr-block {
   align-content: start;
 }
+.di-main .ma-secondary[aria-pressed="true"] {
+  color: #674204;
+  background: #fce6a9;
+  border-color: #e3ba4e;
+}
 .di-main .pr-badge {
   gap: 6px;
 }
